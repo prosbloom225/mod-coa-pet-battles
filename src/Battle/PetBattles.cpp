@@ -691,7 +691,7 @@ namespace CoAPetBattles::Battle
         bool Eligible(uint64_t character) const override
         {
             Player* player = Find(character);
-            return player && player->IsInWorld() && player->IsAlive() &&
+            return player && _followers.Wanted(character) &&
                 player->GetLevel() >= sPetBattleData->Ally().minOwnerLevel && !sPetBattles->InBattle(player);
         }
 
