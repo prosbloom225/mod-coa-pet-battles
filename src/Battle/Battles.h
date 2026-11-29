@@ -36,6 +36,20 @@ namespace CoAPetBattles::Battle
         uint64_t character = 0;
     };
 
+    enum class LogKind { Damage, Periodic, Heal, Miss, Kill };
+
+    struct CombatLogEntry
+    {
+        LogKind kind = LogKind::Damage;
+        uint64_t source = 0;
+        uint64_t target = 0;
+        uint32_t spell = 0;
+        uint32_t amount = 0;
+        uint32_t overkill = 0;
+        bool crit = false;
+        bool dodge = false;
+    };
+
     class World
     {
     public:
@@ -77,6 +91,7 @@ namespace CoAPetBattles::Battle
         virtual uint32_t SweepStandIns(uint64_t character, float yards) = 0;
         virtual void Refused(uint64_t, std::string const&) { }
         virtual void BossVictory(uint64_t, uint32_t) { }
+        virtual void Log(uint64_t, CombatLogEntry const&) { }
     };
 
     struct EnemySpec

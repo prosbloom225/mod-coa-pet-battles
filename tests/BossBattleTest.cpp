@@ -4,6 +4,7 @@
 #include "Store/Journal.h"
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <set>
 
 using namespace CoAPetBattles;
 using namespace CoAPetBattles::Battle;
@@ -88,6 +89,9 @@ namespace
         {
             victories.emplace_back(character, bossEntry);
         }
+        void Log(uint64_t, CombatLogEntry const& entry) override { logged.push_back(entry); }
+
+        std::vector<CombatLogEntry> logged;
 
         bool SentStartingWith(std::string const& prefix) const
         {
@@ -297,4 +301,74 @@ TEST(CoAPetBattlesBoss, PlainWinRecordsNoVictory)
     arena.RunFor(10000);
     ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
     EXPECT_TRUE(arena.world.victories.empty());
+}
+
+namespace
+{
+    std::set<uint32_t> FighterVisuals(BossArena const& arena)
+    {
+        std::set<uint32_t> visuals;
+        std::vector<std::pair<uint32_t, double>> fighters { { arena.world.enemy, 25 } };
+        for (Store::OwnedPet const* owned : arena.world.journal->Pets())
+            fighters.emplace_back(owned->species, owned->level);
+        for (auto const& [species, level] : fighters)
+            for (int32_t pick = 1; pick <= 2; ++pick)
+            {
+                Engine::SeededRng rng(1);
+                Engine::Pet const pet = Engine::NewPet(*BossCatalog(), species, level,
+                    std::array<int32_t, 3> { pick, pick, pick }, rng, 1, std::nullopt);
+                for (int32_t slot = 1; slot <= 3; ++slot)
+                    if (Engine::PetAbility const* ability = pet.Ability(slot); ability && ability->vis)
+                        visuals.insert(static_cast<uint32_t>(*ability->vis));
+            }
+        return visuals;
+    }
+}
+
+TEST(CoAPetBattlesBoss, CombatLogRecordsHitsWithTheAbilityVisual)
+{
+    BossArena arena;
+    arena.WinAgainstAFeebleBoss();
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    std::set<uint32_t> const visuals = FighterVisuals(arena);
+    size_t hits = 0;
+    for (CombatLogEntry const& entry : arena.world.logged)
+        if (entry.kind == LogKind::Damage)
+        {
+            ++hits;
+            EXPECT_GT(entry.amount, 0u);
+            EXPECT_NE(entry.source, 0u);
+            EXPECT_NE(entry.target, 0u);
+            EXPECT_NE(entry.source, entry.target);
+            EXPECT_EQ(visuals.count(entry.spell), 1u) << entry.spell;
+        }
+    EXPECT_GT(hits, 0u);
+}
+
+TEST(CoAPetBattlesBoss, CombatLogRecordsTheKill)
+{
+    BossArena arena;
+    arena.WinAgainstAFeebleBoss();
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    std::vector<CombatLogEntry> kills;
+    for (CombatLogEntry const& entry : arena.world.logged)
+        if (entry.kind == LogKind::Kill)
+            kills.push_back(entry);
+    ASSERT_EQ(kills.size(), 1u);
+    EXPECT_NE(kills.front().source, 0u);
+    EXPECT_NE(kills.front().source, kills.front().target);
+}
+
+TEST(CoAPetBattlesBoss, CombatLogOverkillIsNeverNegative)
+{
+    BossArena arena;
+    arena.WinAgainstAFeebleBoss();
+    size_t damage = 0;
+    for (CombatLogEntry const& entry : arena.world.logged)
+        if (entry.kind == LogKind::Damage || entry.kind == LogKind::Periodic)
+        {
+            ++damage;
+            EXPECT_LE(entry.overkill, entry.amount);
+        }
+    EXPECT_GT(damage, 0u);
 }

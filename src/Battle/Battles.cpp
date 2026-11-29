@@ -69,6 +69,12 @@ namespace CoAPetBattles::Battle
               _catalog(*_catalogHold), _character(character),
               _eng(*_catalogHold, std::move(mine), std::move(theirs), battles.GetRng())
         {
+            for (Side side : { Side::P, Side::E })
+            {
+                std::vector<Engine::Pet> const& team = _eng.Team(side);
+                for (size_t i = 0; i < team.size(); ++i)
+                    _hpSeen[{ Index(side), static_cast<int32_t>(i + 1) }] = team[i].hp;
+            }
         }
 
         Engine::Battle& Eng() { return _eng; }
@@ -159,6 +165,7 @@ namespace CoAPetBattles::Battle
             if (_handles[Index(side)])
                 _world.Despawn(_handles[Index(side)]);
             _handles[Index(side)] = spawned->handle;
+            _shownIdx[Index(side)] = index;
             _spawnOrder[Index(side)] = ++_spawns;
             std::optional<uint32_t> const worn = spawned->display;
             uint32_t display = pet.display;
@@ -188,6 +195,121 @@ namespace CoAPetBattles::Battle
             if (_handles[Index(side)])
                 _world.Despawn(_handles[Index(side)]);
             _handles[Index(side)] = 0;
+            _shownIdx[Index(side)] = 0;
+        }
+
+        using Slot = std::pair<size_t, int32_t>;
+
+        Slot SlotOf(Engine::Event const& e, std::string const& side, std::string const& idx) const
+        {
+            return { Index(SideOf(e, side)), static_cast<int32_t>(e.Number(idx)) };
+        }
+
+        uint64_t HandleOf(Slot const& slot) const
+        {
+            if (!_world.Online(_character) || _shownIdx[slot.first] != slot.second)
+                return 0;
+            return _handles[slot.first];
+        }
+
+        void LogTo(CombatLogEntry entry, Slot const& source, Slot const& target)
+        {
+            entry.source = HandleOf(source);
+            entry.target = HandleOf(target);
+            if (entry.source && entry.target && (entry.source != entry.target || entry.kind == LogKind::Heal) &&
+                (entry.spell || entry.kind == LogKind::Kill))
+                _world.Log(_character, entry);
+        }
+
+        uint32_t Overkill(Slot const& target, double dmg, double hp)
+        {
+            double const before = _hpSeen.count(target) ? _hpSeen[target] : hp + dmg;
+            _hpSeen[target] = hp;
+            return hp <= 0 && dmg > before ? static_cast<uint32_t>(dmg - before) : 0;
+        }
+
+        void LogEvent(Engine::Event const& e)
+        {
+            std::string const& kind = e.kind;
+            if (kind == "act")
+            {
+                _logSpell = e.Has("vis") ? std::optional<uint32_t>(static_cast<uint32_t>(e.Number("vis")))
+                    : std::nullopt;
+                _logActor = SlotOf(e, "side", "idx");
+                return;
+            }
+            if (kind == "turn")
+            {
+                _logSpell.reset();
+                _logActor.reset();
+                return;
+            }
+            if (kind == "dmg" && e.Has("tside"))
+            {
+                Slot const source = SlotOf(e, "side", "idx");
+                Slot const target = SlotOf(e, "tside", "tidx");
+                _lastHitBy[target] = source;
+                CombatLogEntry entry;
+                entry.kind = LogKind::Damage;
+                entry.spell = _logSpell.value_or(0);
+                entry.amount = static_cast<uint32_t>(e.Number("dmg"));
+                entry.overkill = Overkill(target, e.Number("dmg"), e.Number("hp"));
+                entry.crit = e.Flag("crit");
+                LogTo(entry, source, target);
+                return;
+            }
+            if (kind == "dot")
+            {
+                _logSpell.reset();
+                _logActor.reset();
+                Slot const target = SlotOf(e, "side", "idx");
+                CombatLogEntry entry;
+                entry.kind = LogKind::Periodic;
+                entry.amount = static_cast<uint32_t>(e.Number("dmg"));
+                entry.overkill = Overkill(target, e.Number("dmg"), e.Number("hp"));
+                auto const vis = e.log.find("vis");
+                auto const side = e.log.find("sside");
+                auto const idx = e.log.find("sidx");
+                if (vis == e.log.end() || side == e.log.end() || idx == e.log.end())
+                    return;
+                Slot const source { static_cast<size_t>(std::get<double>(side->second)),
+                    static_cast<int32_t>(std::get<double>(idx->second)) };
+                _lastHitBy[target] = source;
+                entry.spell = static_cast<uint32_t>(std::get<double>(vis->second));
+                LogTo(entry, source, target);
+                return;
+            }
+            if (kind == "heal")
+            {
+                Slot const target = SlotOf(e, "side", "idx");
+                _hpSeen[target] = e.Number("hp");
+                CombatLogEntry entry;
+                entry.kind = LogKind::Heal;
+                entry.spell = _logSpell.value_or(0);
+                entry.amount = static_cast<uint32_t>(e.Number("amt"));
+                if (_logActor)
+                    LogTo(entry, *_logActor, target);
+                return;
+            }
+            if (kind == "dodge" && _logActor)
+            {
+                CombatLogEntry entry;
+                entry.kind = LogKind::Miss;
+                entry.spell = _logSpell.value_or(0);
+                entry.dodge = !e.Has("text");
+                LogTo(entry, *_logActor, SlotOf(e, "side", "idx"));
+                return;
+            }
+            if (kind == "faint")
+            {
+                Slot const target = SlotOf(e, "side", "idx");
+                auto const killer = _lastHitBy.find(target);
+                if (killer == _lastHitBy.end())
+                    return;
+                CombatLogEntry entry;
+                entry.kind = LogKind::Kill;
+                LogTo(entry, killer->second, target);
+            }
         }
 
         void DespawnInOrder()
@@ -423,6 +545,7 @@ namespace CoAPetBattles::Battle
             Engine::Event const& e = (*events)[index];
             auto next = [&](uint64_t ms) { Next(events, index + 1, status, ms); };
             std::string const& kind = e.kind;
+            LogEvent(e);
             if (kind == "act")
             {
                 Side const side = SideOf(e, "side");
@@ -825,7 +948,12 @@ namespace CoAPetBattles::Battle
         std::string _turn;
         uint32_t _lastAct = 0;
         std::array<uint64_t, 2> _handles { 0, 0 };
+        std::array<int32_t, 2> _shownIdx { 0, 0 };
         std::array<uint64_t, 2> _spawnOrder { 0, 0 };
+        std::optional<uint32_t> _logSpell;
+        std::optional<std::pair<size_t, int32_t>> _logActor;
+        std::map<std::pair<size_t, int32_t>, std::pair<size_t, int32_t>> _lastHitBy;
+        std::map<std::pair<size_t, int32_t>, double> _hpSeen;
         uint64_t _spawns = 0;
         std::array<bool, 8> _acted {};
         std::array<bool, 8> _enemyDefeated {};
