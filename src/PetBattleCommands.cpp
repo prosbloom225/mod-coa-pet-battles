@@ -9,6 +9,7 @@
 #include "PetBattleDataStore.h"
 #include "Player.h"
 #include "Store/PetJournalStore.h"
+#include "StringFormat.h"
 #include "Wild/WildPets.h"
 #include "WorldSession.h"
 #include <random>
@@ -86,6 +87,7 @@ namespace
                 { "state", HandleState, SEC_GAMEMASTER, Console::No },
                 { "wild", HandleWild, SEC_GAMEMASTER, Console::No },
                 { "follower", HandleFollower, SEC_GAMEMASTER, Console::No },
+                { "ally", HandleAlly, SEC_GAMEMASTER, Console::No },
                 { "challenge", HandleChallenge, SEC_GAMEMASTER, Console::No },
                 { "boss", HandleBoss, SEC_GAMEMASTER, Console::No },
                 { "bosschallenge", HandleBossChallenge, SEC_GAMEMASTER, Console::No },
@@ -347,6 +349,21 @@ namespace
             else
                 handler->SendSysMessage("Follower: " + std::to_string(species) + " " +
                     (sPetBattles->Followers().Out(character) ? "out" : "hidden"));
+            return true;
+        }
+
+        static bool HandleAlly(ChatHandler* handler)
+        {
+            Player* player = handler->getSelectedPlayerOrSelf();
+            if (!player)
+                return false;
+            uint64_t const character = player->GetGUID().GetCounter();
+            Journal const* journal = sPetJournals->For(player);
+            uint32_t const species = journal ? journal->SpeciesForPet(sPetBattles->Followers().Follower(character)) : 0;
+            CoAPetBattles::Ally::AllyStatus const status = sPetBattles->Allies().Status(character);
+            handler->SendSysMessage(Acore::StringFormat("Ally: {} ilvl {:.1f} dps {:.0f} heal/point {:.2f} target {}",
+                species ? std::to_string(species) : std::string("none"), status.itemLevel, status.dps,
+                status.healPerPoint, status.target ? ObjectGuid(*status.target).ToString() : std::string("none")));
             return true;
         }
 

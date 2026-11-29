@@ -3,6 +3,7 @@
 
 #include "Battles.h"
 #include "Engine/Rng.h"
+#include "Follow/Allies.h"
 #include "Follow/Followers.h"
 #include "ObjectGuid.h"
 #include <memory>
@@ -14,6 +15,7 @@ namespace CoAPetBattles::Battle
 {
     class ServerWorld;
     class ServerFollowerWorld;
+    class ServerAllyWorld;
 
     class PetBattles
     {
@@ -28,6 +30,7 @@ namespace CoAPetBattles::Battle
         void Login(Player* player);
         void Logout(Player* player);
         Follow::Registry& Followers();
+        Ally::Registry& Allies();
         Battles* Registry();
         bool IsFollower(ObjectGuid guid) const;
         void Shutdown();
@@ -44,6 +47,8 @@ namespace CoAPetBattles::Battle
         std::unique_ptr<Follow::Registry> _followers;
         Scheduler _scheduler;
         Engine::SeededRng _rng;
+        std::unique_ptr<ServerAllyWorld> _allyWorld;
+        std::unique_ptr<Ally::Registry> _allies;
         std::shared_ptr<Engine::Catalog const> _catalog;
         std::unique_ptr<Battles> _battles;
     };

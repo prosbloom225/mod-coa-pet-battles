@@ -12,11 +12,15 @@
 #include "ObjectMgr.h"
 #include "DatabaseEnv.h"
 #include "GameObject.h"
+#include "Group.h"
+#include "Item.h"
 #include "Engine/PetFactory.h"
 #include "PetBattleDataStore.h"
 #include "Present/Packets.h"
 #include "Player.h"
 #include "Protocol/AddonChannel.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "Store/PetJournalStore.h"
 #include "TemporarySummon.h"
 #include "World.h"
@@ -51,6 +55,7 @@ namespace CoAPetBattles::Battle
         constexpr float FollowAngle = 2.6f;
         constexpr float FollowMinRate = 1.4f;
         constexpr uint64_t WatchdogMs = 5000;
+        constexpr float RangedChase = 8.0f;
 
         struct StandInOf
         {
@@ -559,6 +564,7 @@ namespace CoAPetBattles::Battle
                 return std::nullopt;
             summon->SetReactState(REACT_PASSIVE);
             summon->SetFaction(PeacefulFaction);
+            summon->SetUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE));
             uint32_t display = pet->display;
             if (display)
                 summon->SetDisplayId(display);
@@ -586,15 +592,16 @@ namespace CoAPetBattles::Battle
         {
             Player* player = Find(character);
             Creature* creature = Resolve(handle);
+            float const leave = sPetBattles->Allies().Engaged(character) ? MaxRange : FollowLeave;
             return player && creature && creature->GetMapId() == player->GetMapId() &&
-                player->GetDistance(creature) <= FollowLeave;
+                player->GetDistance(creature) <= leave;
         }
 
         void Pace(uint64_t character, uint64_t handle) override
         {
             Player* player = Find(character);
             Creature* creature = Resolve(handle);
-            if (!player || !creature)
+            if (!player || !creature || sPetBattles->Allies().Engaged(character))
                 return;
             creature->SetSpeed(MOVE_RUN, std::max(FollowMinRate, player->GetSpeed(MOVE_RUN) / 7.0f * 1.3f), true);
             if (creature->GetMotionMaster()->GetCurrentMovementGeneratorType() != FOLLOW_MOTION_TYPE ||
@@ -641,6 +648,11 @@ namespace CoAPetBattles::Battle
             return (*result)[0].Get<uint32>();
         }
 
+        Creature* Pet(uint64_t handle) const
+        {
+            return Resolve(handle);
+        }
+
         bool Holds(ObjectGuid guid) const
         {
             for (auto const& [handle, record] : _followers)
@@ -671,6 +683,160 @@ namespace CoAPetBattles::Battle
         uint64_t _lastHandle = 0;
     };
 
+    class ServerAllyWorld : public Ally::AllyWorld
+    {
+    public:
+        explicit ServerAllyWorld(ServerFollowerWorld& followers) : _followers(followers) { }
+
+        bool Eligible(uint64_t character) const override
+        {
+            Player* player = Find(character);
+            return player && player->IsInWorld() && player->IsAlive() &&
+                player->GetLevel() >= sPetBattleData->Ally().minOwnerLevel && !sPetBattles->InBattle(player);
+        }
+
+        std::optional<uint64_t> Target(uint64_t character) const override
+        {
+            Player* player = Find(character);
+            if (!player || !player->IsInCombat())
+                return std::nullopt;
+            Unit* target = player->GetVictim();
+            if (!target)
+                target = player->GetSelectedUnit();
+            if (!target || !target->IsInWorld() || !target->IsAlive() || target->GetMapId() != player->GetMapId() ||
+                !player->IsValidAttackTarget(target) || !FightsOwnerSide(player, target))
+                return std::nullopt;
+            return target->GetGUID().GetRawValue();
+        }
+
+        double HealthPercent(uint64_t character) const override
+        {
+            Player* player = Find(character);
+            return player ? player->GetHealthPct() : 100;
+        }
+
+        std::vector<std::optional<Ally::EquippedItem>> Equipment(uint64_t character) const override
+        {
+            std::vector<std::optional<Ally::EquippedItem>> slots;
+            Player* player = Find(character);
+            for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+            {
+                if (slot == EQUIPMENT_SLOT_TABARD || slot == EQUIPMENT_SLOT_RANGED || slot == EQUIPMENT_SLOT_OFFHAND ||
+                    slot == EQUIPMENT_SLOT_BODY)
+                    continue;
+                Item* item = player ? player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) : nullptr;
+                ItemTemplate const* proto = item ? item->GetTemplate() : nullptr;
+                if (proto)
+                    slots.push_back(Ally::EquippedItem { proto->ItemLevel, proto->Quality == ITEM_QUALITY_HEIRLOOM });
+                else
+                    slots.push_back(std::nullopt);
+            }
+            return slots;
+        }
+
+        std::optional<Ally::AllyKit> Kit(uint64_t character) const override
+        {
+            Store::OwnedPet const* pet = OwnedFollower(character);
+            std::shared_ptr<Engine::Catalog const> catalog = sPetBattleData->Catalog();
+            if (!pet || !catalog || !catalog->Species(pet->species))
+                return std::nullopt;
+            Engine::SeededRng rng(pet->id);
+            std::array<int32_t, 3> const picks { pet->picks[0], pet->picks[1], pet->picks[2] };
+            Engine::Pet const built = Engine::NewPet(*catalog, pet->species, pet->level, picks, rng, pet->quality,
+                std::nullopt, pet->breed);
+            Ally::AllyKit kit = Ally::BuildKit(*catalog, built);
+            size_t const before = kit.abilities.size();
+            kit.abilities.erase(std::remove_if(kit.abilities.begin(), kit.abilities.end(),
+                [](Ally::AllyAbility const& ability)
+                {
+                    return !ability.visualSpell || !sSpellMgr->GetSpellInfo(ability.visualSpell);
+                }), kit.abilities.end());
+            if (size_t const dropped = before - kit.abilities.size())
+                LOG_INFO("module", "Battle pet ally {} (species {}): {} abilities without a server spell for their "
+                    "visual were left out", pet->id, pet->species, dropped);
+            return kit;
+        }
+
+        std::pair<double, double> PetLevelQuality(uint64_t character) const override
+        {
+            Store::OwnedPet const* pet = OwnedFollower(character);
+            return pet ? std::make_pair(double(pet->level), double(pet->quality)) : std::make_pair(1.0, 1.0);
+        }
+
+        void Strike(uint64_t character, uint64_t handle, uint64_t target, uint32_t amount, bool crit,
+            uint32_t visualSpell, bool ranged) override
+        {
+            Player* owner = Find(character);
+            Creature* pet = _followers.Pet(handle);
+            Unit* victim = owner ? ObjectAccessor::GetUnit(*owner, ObjectGuid(target)) : nullptr;
+            SpellInfo const* spell = sSpellMgr->GetSpellInfo(visualSpell);
+            if (!owner || !pet || !victim || !victim->IsAlive() || !spell)
+                return;
+            Chase(handle, pet, victim, ranged);
+            bool const inReach = ranged ? pet->IsWithinDistInMap(victim, MaxRange) : pet->IsWithinMeleeRange(victim);
+            if (!inReach)
+                return;
+            SpellNonMeleeDamage damage(owner, victim, spell, spell->GetSchoolMask());
+            owner->CalculateSpellDamageTaken(&damage, int32(amount), spell, BASE_ATTACK, false);
+            owner->DealSpellDamage(&damage, false);
+            Present::SendVisualCast(pet, victim, visualSpell);
+            Present::SendCombatLog(owner, pet, victim, { LogKind::Damage, 0, 0, visualSpell, damage.damage,
+                damage.overkill, crit, false });
+        }
+
+        void Heal(uint64_t character, uint64_t handle, uint32_t amount, uint32_t visualSpell) override
+        {
+            Player* owner = Find(character);
+            Creature* pet = _followers.Pet(handle);
+            if (!owner || !pet || !owner->IsAlive())
+                return;
+            Unit::DealHeal(owner, owner, amount);
+            Present::SendVisualCast(pet, owner, visualSpell);
+            Present::SendCombatLog(owner, pet, owner, { LogKind::Heal, 0, 0, visualSpell, amount, 0, false, false });
+        }
+
+        void Follow(uint64_t character, uint64_t handle) override
+        {
+            _chasing.erase(handle);
+            _followers.Pace(character, handle);
+        }
+
+    private:
+        static bool FightsOwnerSide(Player* player, Unit* target)
+        {
+            if (target->IsInCombatWith(player))
+                return true;
+            if (Group* group = player->GetGroup())
+                for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                    if (Player* member = ref->GetSource())
+                        if (member != player && target->IsInCombatWith(member))
+                            return true;
+            return false;
+        }
+
+        static Store::OwnedPet const* OwnedFollower(uint64_t character)
+        {
+            Store::Journal* journal = sPetJournals->For(Find(character));
+            return journal ? journal->Pet(sPetBattles->Followers().Follower(character)) : nullptr;
+        }
+
+        void Chase(uint64_t handle, Creature* pet, Unit* victim, bool ranged)
+        {
+            auto const chasing = _chasing.find(handle);
+            bool const same = chasing != _chasing.end() && chasing->second == std::make_pair(victim->GetGUID(), ranged);
+            if (same && pet->GetMotionMaster()->GetCurrentMovementGeneratorType() == CHASE_MOTION_TYPE)
+                return;
+            _chasing[handle] = { victim->GetGUID(), ranged };
+            if (ranged)
+                pet->GetMotionMaster()->MoveChase(victim, RangedChase);
+            else
+                pet->GetMotionMaster()->MoveChase(victim);
+        }
+
+        ServerFollowerWorld& _followers;
+        std::map<uint64_t, std::pair<ObjectGuid, bool>> _chasing;
+    };
+
     PetBattles* PetBattles::instance()
     {
         static PetBattles battles;
@@ -679,7 +845,9 @@ namespace CoAPetBattles::Battle
 
     PetBattles::PetBattles() : _world(std::make_unique<ServerWorld>()),
         _followerWorld(std::make_unique<ServerFollowerWorld>()),
-        _followers(std::make_unique<Follow::Registry>(*_followerWorld, _scheduler)), _rng(std::random_device {}())
+        _followers(std::make_unique<Follow::Registry>(*_followerWorld, _scheduler)), _rng(std::random_device {}()),
+        _allyWorld(std::make_unique<ServerAllyWorld>(*_followerWorld)),
+        _allies(std::make_unique<Ally::Registry>(*_allyWorld, *_followers, _scheduler, sPetBattleData->Ally(), _rng))
     {
         _scheduler.Every(WatchdogMs, [this]
         {
@@ -763,6 +931,11 @@ namespace CoAPetBattles::Battle
     Follow::Registry& PetBattles::Followers()
     {
         return *_followers;
+    }
+
+    Ally::Registry& PetBattles::Allies()
+    {
+        return *_allies;
     }
 
     Battles* PetBattles::Registry()
