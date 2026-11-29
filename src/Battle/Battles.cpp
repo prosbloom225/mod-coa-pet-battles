@@ -252,6 +252,11 @@ namespace CoAPetBattles::Battle
                 CombatLogEntry entry;
                 entry.kind = LogKind::Damage;
                 entry.spell = _logSpell.value_or(0);
+                if (e.Flag("auraHit"))
+                {
+                    auto const vis = e.log.find("vis");
+                    entry.spell = vis == e.log.end() ? 0 : static_cast<uint32_t>(std::get<double>(vis->second));
+                }
                 entry.amount = static_cast<uint32_t>(e.Number("dmg"));
                 entry.overkill = Overkill(target, e.Number("dmg"), e.Number("hp"));
                 entry.crit = e.Flag("crit");

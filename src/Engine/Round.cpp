@@ -1478,7 +1478,11 @@ namespace CoAPetBattles::Engine
                         Hit(b, ev, s, p, f.p[0], f.p[1], 1, false);
                         p.useFam.reset();
                         for (size_t k = before; k < ev.size(); ++k)
+                        {
                             SetFlag(ev[k], "auraHit", true);
+                            if (a.vis)
+                                ev[k].log["vis"] = *a.vis;
+                        }
                     }
                     else if (f.prop == 32)
                         leechPct = f.p[0];
