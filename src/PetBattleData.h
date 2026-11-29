@@ -168,6 +168,17 @@ namespace CoAPetBattles
         int16_t speed = 0;
     };
 
+    struct BossDef
+    {
+        uint32_t bossEntry = 0;
+        uint32_t species = 0;
+        uint32_t map = 0;
+        std::optional<uint8_t> encounter;
+        uint8_t level = 25;
+        std::optional<double> healthMultiplier;
+        std::optional<double> damageMultiplier;
+    };
+
     struct DataSet
     {
         std::map<uint32_t, Species> species;
@@ -182,6 +193,7 @@ namespace CoAPetBattles
         std::map<uint16_t, State> states;
         std::map<uint8_t, XpLevel> xp;
         std::map<uint32_t, uint32_t> standIns;
+        std::map<uint32_t, BossDef> bosses;
         std::vector<KitAbility> kitAbilities;
         std::vector<AbilityTurn> turns;
         std::vector<AbilityEffect> effects;
@@ -234,7 +246,17 @@ namespace CoAPetBattles
         float wander = 3;
     };
 
+    struct BossSettings
+    {
+        bool enabled = true;
+        double healthMultiplier = 1.0;
+        double damageMultiplier = 1.0;
+    };
+
     uint32_t StandInEntry(DataSet const& data, uint32_t species);
+    std::optional<double> ParseMultiplier(std::string const& text);
+    double BossHealthMultiplier(BossDef const& boss, BossSettings const& settings);
+    double BossDamageMultiplier(BossDef const& boss, BossSettings const& settings);
     uint8_t PetLevel(DataSet const& data, uint8_t maxLevel, uint32_t mobLevel, uint32_t zone);
     Report Validate(DataSet const& data, std::function<bool(uint32_t)> const& creatureTemplateExists);
     std::optional<std::array<uint32_t, 4>> ParseQualityWeights(std::string const& text);

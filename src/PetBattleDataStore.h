@@ -19,6 +19,7 @@ namespace CoAPetBattles
         DataSet const& Data() const { return _data; }
         Settings const& Config() const { return _settings; }
         WildSettings const& Wild() const { return _wild; }
+        BossSettings const& Boss() const { return _boss; }
         std::shared_ptr<Engine::Catalog const> Catalog() const { return _catalog; }
 
         Species const* FindSpecies(uint32_t entry) const;
@@ -26,6 +27,7 @@ namespace CoAPetBattles
         Zone const* FindZone(uint32_t zone) const;
         std::vector<Presentation const*> PresentationsOf(uint32_t species) const;
         uint32_t StandInEntry(uint32_t species) const;
+        BossDef const* FindBoss(uint32_t bossEntry) const;
 
     private:
         bool _enabled = true;
@@ -33,6 +35,7 @@ namespace CoAPetBattles
         DataSet _data;
         Settings _settings;
         WildSettings _wild;
+        BossSettings _boss;
         std::shared_ptr<Engine::Catalog const> _catalog;
     };
 }

@@ -158,6 +158,27 @@ namespace CoAPetBattles
                         " missing" }));
             }
         }
+
+        void CheckBosses(DataSet const& data, Report& report)
+        {
+            for (auto const& [entry, boss] : data.bosses)
+            {
+                std::string const name = Text({ "boss ", Id(entry) });
+                auto const species = data.species.find(boss.species);
+                if (species == data.species.end())
+                    report.errors.push_back(Text({ name, ": species ", Id(boss.species), " missing" }));
+                else if (species->second.wild)
+                    report.errors.push_back(Text({ name, ": species ", Id(boss.species), " is wild" }));
+                else if (species->second.companion)
+                    report.errors.push_back(Text({ name, ": species ", Id(boss.species), " is a companion" }));
+                if (boss.level == 0)
+                    report.errors.push_back(Text({ name, ": level 0" }));
+                if (boss.healthMultiplier && !(*boss.healthMultiplier > 0))
+                    report.errors.push_back(Text({ name, ": health multiplier must be positive" }));
+                if (boss.damageMultiplier && !(*boss.damageMultiplier > 0))
+                    report.errors.push_back(Text({ name, ": damage multiplier must be positive" }));
+            }
+        }
     }
 
     uint32_t StandInEntry(DataSet const& data, uint32_t species)
@@ -195,6 +216,7 @@ namespace CoAPetBattles
         CheckTurnsAndEffects(data, report);
         CheckPresentations(data, report);
         CheckWorldReferences(data, report, creatureTemplateExists);
+        CheckBosses(data, report);
         for (auto const& [entry, breeds] : data.breeds)
         {
             auto const species = data.species.find(entry);
@@ -250,6 +272,24 @@ namespace CoAPetBattles
         if (end != text.c_str() + text.size() || !std::isfinite(value))
             return std::nullopt;
         return value;
+    }
+
+    std::optional<double> ParseMultiplier(std::string const& text)
+    {
+        std::optional<double> const value = ParseDecimal(text);
+        if (!value || !(*value > 0))
+            return std::nullopt;
+        return value;
+    }
+
+    double BossHealthMultiplier(BossDef const& boss, BossSettings const& settings)
+    {
+        return boss.healthMultiplier.value_or(settings.healthMultiplier);
+    }
+
+    double BossDamageMultiplier(BossDef const& boss, BossSettings const& settings)
+    {
+        return boss.damageMultiplier.value_or(settings.damageMultiplier);
     }
 
     std::string DecimalText(double value)

@@ -133,6 +133,22 @@ namespace CoAPetBattles
             {
                 data.defaultBreeds[f[0].Get<uint8>()] = { f[1].Get<int16>(), f[2].Get<int16>(), f[3].Get<int16>() };
             });
+            ReadRows("SELECT `boss_entry`, `species`, `map`, `encounter`, `level`, `health_multiplier`, "
+                "`damage_multiplier` FROM `coa_pet_boss`", [&data](Field* f)
+            {
+                BossDef row;
+                row.bossEntry = f[0].Get<uint32>();
+                row.species = f[1].Get<uint32>();
+                row.map = f[2].Get<uint32>();
+                if (!f[3].IsNull())
+                    row.encounter = f[3].Get<uint8>();
+                row.level = f[4].Get<uint8>();
+                if (!f[5].IsNull())
+                    row.healthMultiplier = f[5].Get<float>();
+                if (!f[6].IsNull())
+                    row.damageMultiplier = f[6].Get<float>();
+                data.bosses[row.bossEntry] = row;
+            });
             return data;
         }
 
@@ -194,6 +210,24 @@ namespace CoAPetBattles
             wild.wander = Distance("Wander", wild.wander);
             return wild;
         }
+
+        double ReadMultiplier(std::string const& key)
+        {
+            std::string const text = sConfigMgr->GetOption<std::string>(key, "1");
+            if (std::optional<double> value = ParseMultiplier(text))
+                return *value;
+            LOG_ERROR("server.loading", "{} '{}' is not a positive number; using 1", key, text);
+            return 1.0;
+        }
+
+        BossSettings ReadBoss()
+        {
+            BossSettings boss;
+            boss.enabled = sConfigMgr->GetOption<bool>("CoAPetBattles.Boss.Enable", boss.enabled);
+            boss.healthMultiplier = ReadMultiplier("CoAPetBattles.Boss.HealthMultiplier");
+            boss.damageMultiplier = ReadMultiplier("CoAPetBattles.Boss.DamageMultiplier");
+            return boss;
+        }
     }
 
     PetBattleDataStore* PetBattleDataStore::instance()
@@ -223,6 +257,7 @@ namespace CoAPetBattles
         settings.xpStep = ReadDecimal("CoAPetBattles.XpStep", settings.xpStep);
         _settings = settings;
         _wild = ReadWild();
+        _boss = ReadBoss();
         if (_loaded)
             _catalog = std::make_shared<Engine::Catalog const>(_data, _settings);
     }
@@ -249,11 +284,11 @@ namespace CoAPetBattles
 
         LOG_INFO("server.loading", "Loaded pet battles: {} species, {} kits, {} kit abilities, {} abilities, {} turns, "
             "{} effects, {} effect labels, {} states, {} aura states, {} xp levels, {} zones, {} zone species, "
-            "{} presentations, {} model sizes, {} display sizes, {} companions, {} breed-enabled species",
+            "{} presentations, {} model sizes, {} display sizes, {} companions, {} breed-enabled species, {} bosses",
             data.species.size(), data.kits.size(), data.kitAbilities.size(), data.abilities.size(), data.turns.size(), data.effects.size(),
             data.labels.size(), data.states.size(), data.auraStates.size(), data.xp.size(), data.zones.size(),
             data.zoneSpecies.size(), data.presentations.size(), data.modelSizes.size(), data.displaySizes.size(),
-            data.companions.size(), data.breeds.size());
+            data.companions.size(), data.breeds.size(), data.bosses.size());
         _data = std::move(data);
         _catalog = std::make_shared<Engine::Catalog const>(_data, _settings);
         _loaded = true;
@@ -289,5 +324,11 @@ namespace CoAPetBattles
     uint32_t PetBattleDataStore::StandInEntry(uint32_t species) const
     {
         return CoAPetBattles::StandInEntry(_data, species);
+    }
+
+    BossDef const* PetBattleDataStore::FindBoss(uint32_t bossEntry) const
+    {
+        auto const found = _data.bosses.find(bossEntry);
+        return found == _data.bosses.end() ? nullptr : &found->second;
     }
 }

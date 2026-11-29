@@ -251,3 +251,90 @@ TEST(CoAPetBattles, KitFamilyMustBeKnown)
     data.kits[200].family = 9;
     EXPECT_TRUE(Validate(data, AnyTemplate).errors.empty());
 }
+
+namespace
+{
+DataSet WithBoss(BossDef boss)
+{
+    DataSet data = MakeValidData();
+    data.species[12118] = { 12118, "Lucifron", 200, false, false, false, false, true, "Spell_Shadow_ShadowBolt",
+        0.0f };
+    data.presentations.push_back({ 12118, 0, 1, 1, 3, "Shadow Bolt", "Scratch", "Spell_Shadow_ShadowBolt",
+        "Shadow.", 0, true, "ranged", 0, false, true, false });
+    data.bosses[boss.bossEntry] = boss;
+    return data;
+}
+
+BossDef Lucifron()
+{
+    return { 12118, 12118, 409, 0, 25, std::nullopt, std::nullopt };
+}
+}
+
+TEST(CoAPetBattles, BossRowValidates)
+{
+    Report const report = Validate(WithBoss(Lucifron()), AnyTemplate);
+    EXPECT_TRUE(report.errors.empty()) << (report.errors.empty() ? "" : report.errors.front());
+}
+
+TEST(CoAPetBattles, BossUnknownSpeciesRejected)
+{
+    BossDef boss = Lucifron();
+    boss.species = 99;
+    EXPECT_TRUE(Contains(Validate(WithBoss(boss), AnyTemplate).errors, "boss 12118: species 99 missing"));
+}
+
+TEST(CoAPetBattles, BossSpeciesMustNotBeWildOrCompanion)
+{
+    BossDef boss = Lucifron();
+    boss.species = 10;
+    EXPECT_TRUE(Contains(Validate(WithBoss(boss), AnyTemplate).errors, "boss 12118: species 10 is wild"));
+    boss.species = 20;
+    EXPECT_TRUE(Contains(Validate(WithBoss(boss), AnyTemplate).errors, "boss 12118: species 20 is wild"));
+    DataSet data = WithBoss(Lucifron());
+    data.species[12118].companion = true;
+    EXPECT_TRUE(Contains(Validate(data, AnyTemplate).errors, "boss 12118: species 12118 is a companion"));
+}
+
+TEST(CoAPetBattles, BossLevelMustBeSet)
+{
+    BossDef boss = Lucifron();
+    boss.level = 0;
+    EXPECT_TRUE(Contains(Validate(WithBoss(boss), AnyTemplate).errors, "boss 12118: level 0"));
+}
+
+TEST(CoAPetBattles, BossMultipliersMustBePositive)
+{
+    BossDef boss = Lucifron();
+    boss.healthMultiplier = 0.0;
+    EXPECT_TRUE(Contains(Validate(WithBoss(boss), AnyTemplate).errors, "boss 12118: health multiplier"));
+    boss.healthMultiplier.reset();
+    boss.damageMultiplier = -1.0;
+    EXPECT_TRUE(Contains(Validate(WithBoss(boss), AnyTemplate).errors, "boss 12118: damage multiplier"));
+}
+
+TEST(CoAPetBattles, BossMultiplierOverride)
+{
+    BossSettings settings;
+    BossDef boss = Lucifron();
+    EXPECT_DOUBLE_EQ(BossHealthMultiplier(boss, settings), 1.0);
+    EXPECT_DOUBLE_EQ(BossDamageMultiplier(boss, settings), 1.0);
+    settings.healthMultiplier = 1.5;
+    settings.damageMultiplier = 1.25;
+    EXPECT_DOUBLE_EQ(BossHealthMultiplier(boss, settings), 1.5);
+    EXPECT_DOUBLE_EQ(BossDamageMultiplier(boss, settings), 1.25);
+    boss.healthMultiplier = 2.0;
+    boss.damageMultiplier = 3.0;
+    EXPECT_DOUBLE_EQ(BossHealthMultiplier(boss, settings), 2.0);
+    EXPECT_DOUBLE_EQ(BossDamageMultiplier(boss, settings), 3.0);
+}
+
+TEST(CoAPetBattles, BossMultiplierFallsBack)
+{
+    EXPECT_EQ(ParseMultiplier("0"), std::nullopt);
+    EXPECT_EQ(ParseMultiplier("-1"), std::nullopt);
+    EXPECT_EQ(ParseMultiplier("x"), std::nullopt);
+    EXPECT_EQ(ParseMultiplier(""), std::nullopt);
+    EXPECT_EQ(ParseMultiplier("1.5"), 1.5);
+    EXPECT_EQ(ParseMultiplier("1"), 1.0);
+}

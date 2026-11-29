@@ -60,3 +60,10 @@ CoAPetBattles.Wild.MaxHeightDifference = 2.5
 CoAPetBattles.Wild.Tries = 8
 CoAPetBattles.Wild.FallbackDistance = 3
 CoAPetBattles.Wild.Wander = 3
+
+# Boss pets: when a dungeon or raid encounter with a coa_pet_boss row completes, a battle-pet version of the boss
+# appears at the boss's spawn point until the first challenge or the instance reset. 0 turns them off.
+# HealthMultiplier and DamageMultiplier scale every boss pet (positive numbers; a per-boss value in coa_pet_boss wins).
+CoAPetBattles.Boss.Enable = 1
+CoAPetBattles.Boss.HealthMultiplier = 1
+CoAPetBattles.Boss.DamageMultiplier = 1
