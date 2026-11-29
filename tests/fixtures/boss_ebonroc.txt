@@ -1,0 +1,33 @@
+coa_pet_species	14601	Ebonroc	5100140	0	0	0	0	1	nhi_fieryswipes_Border	0.0
+coa_pet_kit	5100140	Ebonroc	1	244	271	164
+coa_pet_kit_ability	5100140	0	1	5100141
+coa_pet_kit_ability	5100140	1	2	5100142
+coa_pet_kit_ability	5100140	2	4	5100143
+coa_pet_kit_ability	5100140	0	10	5100144
+coa_pet_kit_ability	5100140	1	15	5100145
+coa_pet_ability	5100141	Draconic Cleave	7	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage to the enemy's active pet and [StandardDamage(1,2)] [School()] damage to the enemy's backline pets.	0
+coa_pet_ability	5100142	Dark Breath	1	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Overwhelms the enemy with draconic breath, dealing [StandardDamage(1, 1)] [School()] damage.	0
+coa_pet_ability	5100143	Shadow of Ebonroc	3	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage.  The user is healed for [points(1,2)]% of the damage dealt.	0
+coa_pet_ability	5100144	Fierce Blow	7	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Smash the enemy, dealing [StandardDamage(1, 1)] [School()] damage.	0
+coa_pet_ability	5100145	Tail Sweep	1	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,2)] [School()] damage, or [StandardDamage(1,1)] [School()] damage if the user strikes last.	0
+coa_pet_ability_turn	5100141	1	0	255
+coa_pet_ability_turn	5100142	1	0	255
+coa_pet_ability_turn	5100143	1	1	6
+coa_pet_ability_turn	5100143	2	0	255
+coa_pet_ability_turn	5100144	1	0	255
+coa_pet_ability_turn	5100145	1	0	255
+coa_pet_ability_effect	5100141	1	1	24	0	12	100	0	0	0	0
+coa_pet_ability_effect	5100141	1	2	24	0	5	100	0	0	0	0
+coa_pet_ability_effect	5100141	1	3	24	0	5	100	0	0	0	0
+coa_pet_ability_effect	5100142	1	1	222	0	22	100	60	0	0	0
+coa_pet_ability_effect	5100143	1	1	31	0	32	0	0	0	0	0
+coa_pet_ability_effect	5100143	2	1	24	0	10	100	0	0	0	0
+coa_pet_ability_effect	5100143	2	2	32	0	100	100	0	0	0	0
+coa_pet_ability_effect	5100144	1	1	222	0	22	100	60	0	0	0
+coa_pet_ability_effect	5100145	1	1	385	0	25	100	0	0	0	0
+coa_pet_ability_effect	5100145	1	2	384	0	18	100	0	0	0	0
+coa_pet_presentation	14601	0	1	1	5100141	Draconic Cleave	Swipe	nhi_fieryswipes_Border	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage to the enemy's active pet and [StandardDamage(1,2)] [School()] damage to the enemy's backline pets.	2110803	0	melee	0	0	0	0
+coa_pet_presentation	14601	1	1	2	5100142	Dark Breath	Shadowflame	custom_T_Nhance_RPG_Icons_FireBreath_Border	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Overwhelms the enemy with draconic breath, dealing [StandardDamage(1, 1)] [School()] damage.	2110832	1	ranged	0	0	0	0
+coa_pet_presentation	14601	2	1	4	5100143	Shadow of Ebonroc	Absorb	Spell_Shadow_FocusedPower	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage.  The user is healed for [points(1,2)]% of the damage dealt.	2110841	0	melee	0	0	0	0
+coa_pet_presentation	14601	0	2	10	5100144	Fierce Blow	Smash	Ability_Rogue_Ambush	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1, 1)] [School()] damage.	975011	0	melee	0	0	0	0
+coa_pet_presentation	14601	1	2	15	5100145	Tail Sweep	Tail Sweep	INV_Misc_MonsterScales_05	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,2)] [School()] damage, or [StandardDamage(1,1)] [School()] damage if the user strikes last.	2110805	0	melee	0	0	0	0

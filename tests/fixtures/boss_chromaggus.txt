@@ -1,0 +1,40 @@
+coa_pet_species	14020	Chromaggus	5100160	0	0	0	0	1	spell_fire_burnout	0.0
+coa_pet_kit	5100160	Chromaggus	1	506	468	700
+coa_pet_kit_ability	5100160	0	1	5100161
+coa_pet_kit_ability	5100160	1	2	5100162
+coa_pet_kit_ability	5100160	2	4	5100163
+coa_pet_kit_ability	5100160	0	10	5100164
+coa_pet_kit_ability	5100160	1	15	5100165
+coa_pet_kit_ability	5100160	2	20	5100166
+coa_pet_ability	5100161	Flame Breath	1	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [petTypeName(abilityPetType())] damage instantly. The enemy continues to  |cFFFF2020Burn|r for [StandardDamage(1,1,500)] additional [petTypeName(abilityPetType())] damage per round for [duration(1,2)] |4round:rounds.	0
+coa_pet_ability	5100162	Corrosive Acid	5	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Splashes the target with corrosive acid, causing [StandardDamage(1,1)] [School()] damage instantly and [StandardDamage(1,1,446)] [School()] damage each round and increases damage taken by up to [abs(abilityStateMod(71,446))*AttackBonus()] for [duration(1,2)] |4round:rounds;.	0
+coa_pet_ability	5100163	Time Lapse	7	5	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Stun the target for [duration(1,1)] |4round:rounds;.	0
+coa_pet_ability	5100164	Frost Burn	6	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  |cFF0070DDChills|r the target, dealing [StandardDamage(1,1)] [School()] damage and reducing their speed by [abs(abilityStateMod(25,154))]% for [duration(1,2)] |4round:rounds.	0
+coa_pet_ability	5100165	Engulfing Shadows	3	3	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Drains the enemy of [points(1,1)]% of their maximum health.  The user is healed for [points(1,3)]% of the health drained.	1043
+coa_pet_ability	5100166	Brood Affliction: Black	5	3	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Call nightmares onto the enemy, dealing [StandardDamage(1,1)] [School()] damage and causing the target to receive [abs(abilityStateMod(66,793))]% less healing for [duration(1,2)] |4round:rounds.	0
+coa_pet_ability_turn	5100161	1	0	255
+coa_pet_ability_turn	5100162	1	0	255
+coa_pet_ability_turn	5100163	1	0	255
+coa_pet_ability_turn	5100164	1	0	255
+coa_pet_ability_turn	5100165	1	1	6
+coa_pet_ability_turn	5100165	2	0	255
+coa_pet_ability_turn	5100166	1	0	255
+coa_pet_ability_effect	5100161	1	1	24	0	16	100	0	0	0	0
+coa_pet_ability_effect	5100161	1	2	54	500	1	100	4	0	0	0
+coa_pet_ability_effect	5100162	1	1	24	0	10	100	0	0	0	0
+coa_pet_ability_effect	5100162	1	2	54	446	1	100	2	0	0	0
+coa_pet_ability_effect	5100163	1	1	178	927	1	100	1	149	0	1
+coa_pet_ability_effect	5100164	1	1	24	0	10	100	0	0	0	0
+coa_pet_ability_effect	5100164	1	2	50	415	1	100	2	0	0	0
+coa_pet_ability_effect	5100165	1	1	31	0	32	0	0	0	0	0
+coa_pet_ability_effect	5100165	2	1	62	0	10	100	0	0	0	0
+coa_pet_ability_effect	5100165	2	2	158	0	0	0	0	0	0	0
+coa_pet_ability_effect	5100165	2	3	32	0	300	100	0	0	0	0
+coa_pet_ability_effect	5100166	1	1	24	0	25	100	0	0	0	0
+coa_pet_ability_effect	5100166	1	2	50	1732	1	100	2	0	0	0
+coa_pet_presentation	14020	0	1	1	5100161	Flame Breath	Flame Breath	spell_fire_burnout	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [petTypeName(abilityPetType())] damage instantly. The enemy continues to  |cFFFF2020Burn|r for [StandardDamage(1,1,500)] additional [petTypeName(abilityPetType())] damage per round for [duration(1,2)] |4round:rounds.	2111035	1	ranged	0	0	0	0
+coa_pet_presentation	14020	1	1	2	5100162	Corrosive Acid	Corrosion	Ability_Rogue_DeviousPoisons	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, causing [StandardDamage(1,1)] [School()] damage instantly and [StandardDamage(1,1,446)] [School()] damage each round and increases damage taken by up to [abs(abilityStateMod(71,446))*AttackBonus()] for [duration(1,2)] |4round:rounds;.	2111053	1	ranged	0	0	0	0
+coa_pet_presentation	14020	2	1	4	5100163	Time Lapse	Bash	nhi_timewarp_Border	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Stun the target for [duration(1,1)] |4round:rounds;.	2111077	1	ranged	0	0	0	0
+coa_pet_presentation	14020	0	2	10	5100164	Frost Burn	Frost Shock	spell_frost_ring_of_frost	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  |cFF0070DDChills|r the target, dealing [StandardDamage(1,1)] [School()] damage and reducing their speed by [abs(abilityStateMod(25,154))]% for [duration(1,2)] |4round:rounds.	2111060	1	ranged	0	0	0	0
+coa_pet_presentation	14020	1	2	15	5100165	Engulfing Shadows	Drain Blood	Ability_Warlock_ShadowFlame	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Drains the enemy of [points(1,1)]% of their maximum health.  The user is healed for [points(1,3)]% of the health drained.	2111067	1	ranged	0	0	0	0
+coa_pet_presentation	14020	2	2	20	5100166	Brood Affliction: Black	Nightmare	INV_Misc_Head_Dragon_Black	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1,1)] [School()] damage and causing the target to receive [abs(abilityStateMod(66,793))]% less healing for [duration(1,2)] |4round:rounds.	2111015	1	ranged	0	0	0	0

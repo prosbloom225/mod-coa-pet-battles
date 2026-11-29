@@ -17,7 +17,7 @@ namespace
         char const* fixture;
     };
 
-    std::vector<BalanceBoss> const MoltenCoreBosses = {
+    std::vector<BalanceBoss> const RaidBosses = {
         { 12118, "Lucifron", "boss_lucifron.txt" },
         { 11982, "Magmadar", "boss_magmadar.txt" },
         { 12259, "Gehennas", "boss_gehennas.txt" },
@@ -28,6 +28,14 @@ namespace
         { 11988, "Golemagg", "boss_golemagg.txt" },
         { 12018, "MajordomoExecutus", "boss_majordomo_executus.txt" },
         { 11502, "Ragnaros", "boss_ragnaros.txt" },
+        { 12435, "RazorgoreTheUntamed", "boss_razorgore_the_untamed.txt" },
+        { 13020, "VaelastraszTheCorrupt", "boss_vaelastrasz_the_corrupt.txt" },
+        { 12017, "BroodlordLashlayer", "boss_broodlord_lashlayer.txt" },
+        { 11983, "Firemaw", "boss_firemaw.txt" },
+        { 14601, "Ebonroc", "boss_ebonroc.txt" },
+        { 11981, "Flamegor", "boss_flamegor.txt" },
+        { 14020, "Chromaggus", "boss_chromaggus.txt" },
+        { 11583, "Nefarian", "boss_nefarian.txt" },
     };
 
     constexpr uint32_t Trials = 200;
@@ -46,7 +54,7 @@ namespace
         static DataSet const data = []
         {
             DataSet loaded = Fixtures::LoadData();
-            for (BalanceBoss const& boss : MoltenCoreBosses)
+            for (BalanceBoss const& boss : RaidBosses)
                 Fixtures::AddFixture(loaded, boss.fixture);
             return loaded;
         }();
@@ -131,6 +139,10 @@ namespace
         std::cout << "[Boss balance] " << boss.name << " (level 25 rare, multipliers 1) vs " << label << ": player wins "
                   << tally.playerWins << ", boss wins " << tally.bossWins << ", unfinished " << tally.unfinished
                   << " of " << Trials << ", average rounds " << double(tally.rounds) / Trials << std::endl;
+        testing::Test::RecordProperty("player_wins", static_cast<int>(tally.playerWins));
+        testing::Test::RecordProperty("boss_wins", static_cast<int>(tally.bossWins));
+        testing::Test::RecordProperty("unfinished", static_cast<int>(tally.unfinished));
+        testing::Test::RecordProperty("average_rounds", std::to_string(double(tally.rounds) / Trials));
     }
 }
 
@@ -156,5 +168,5 @@ TEST_P(CoAPetBattlesBossBalance, AgainstSingleRarePets)
     EXPECT_EQ(tally.playerWins + tally.bossWins + tally.unfinished, Trials);
 }
 
-INSTANTIATE_TEST_SUITE_P(MoltenCore, CoAPetBattlesBossBalance, testing::ValuesIn(MoltenCoreBosses),
+INSTANTIATE_TEST_SUITE_P(Raids, CoAPetBattlesBossBalance, testing::ValuesIn(RaidBosses),
     [](testing::TestParamInfo<BalanceBoss> const& info) { return std::string(info.param.name); });
