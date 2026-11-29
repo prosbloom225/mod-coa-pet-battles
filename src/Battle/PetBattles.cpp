@@ -773,8 +773,8 @@ namespace CoAPetBattles::Battle
             if (!owner || !pet || !victim || !victim->IsAlive() || !spell)
                 return;
             Chase(handle, pet, victim, ranged);
-            bool const inReach = ranged ? pet->IsWithinDistInMap(victim, MaxRange) : pet->IsWithinMeleeRange(victim);
-            if (!inReach)
+            float const reach = ranged ? MaxRange : pet->GetMeleeRange(victim);
+            if (!pet->IsInMap(victim) || pet->GetDistance(victim) > reach)
                 return;
             SpellNonMeleeDamage damage(owner, victim, spell, spell->GetSchoolMask());
             owner->CalculateSpellDamageTaken(&damage, int32(amount), spell, BASE_ATTACK, false);
