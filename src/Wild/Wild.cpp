@@ -322,6 +322,7 @@ namespace CoAPetBattles::Wild
         first.display = pet.display;
         first.quality = Engine::RollQuality(*_catalog, _rng);
         first.breed = Engine::RollBreed(*_catalog, first.species, _rng);
+        first.wild = true;
         team.push_back(first);
         return team;
     }

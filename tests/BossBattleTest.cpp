@@ -50,6 +50,7 @@ namespace
         std::unique_ptr<Store::Journal> journal;
         std::vector<std::string> sent;
         std::vector<std::pair<uint64_t, uint32_t>> victories;
+        std::vector<uint64_t> wildVictories;
         uint64_t spawned = 0;
 
         void Send(uint64_t, std::string_view module, std::string_view action, std::string const& payload) override
@@ -89,6 +90,7 @@ namespace
         {
             victories.emplace_back(character, bossEntry);
         }
+        void WildVictory(uint64_t character) override { wildVictories.push_back(character); }
         void Log(uint64_t, CombatLogEntry const& entry) override { logged.push_back(entry); }
 
         std::vector<CombatLogEntry> logged;
@@ -371,4 +373,36 @@ TEST(CoAPetBattlesBoss, CombatLogOverkillIsNeverNegative)
             EXPECT_LE(entry.overkill, entry.amount);
         }
     EXPECT_GT(damage, 0u);
+}
+
+TEST(CoAPetBattlesBoss, WildWinGrantsPlayerExperience)
+{
+    BossArena arena;
+    EnemySpec wild = arena.Boss();
+    wild.boss = 0;
+    wild.level = 1;
+    wild.wild = true;
+    arena.WinAgainst({ wild });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    EXPECT_EQ(arena.world.wildVictories, (std::vector<uint64_t> { 7 }));
+    EXPECT_TRUE(arena.world.victories.empty());
+}
+
+TEST(CoAPetBattlesBoss, BossWinIsNotAWildWin)
+{
+    BossArena arena;
+    arena.WinAgainstAFeebleBoss();
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    EXPECT_TRUE(arena.world.wildVictories.empty());
+}
+
+TEST(CoAPetBattlesBoss, ChallengeWinIsNotAWildWin)
+{
+    BossArena arena;
+    EnemySpec challenge = arena.Boss();
+    challenge.boss = 0;
+    challenge.level = 1;
+    arena.WinAgainst({ challenge });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    EXPECT_TRUE(arena.world.wildVictories.empty());
 }

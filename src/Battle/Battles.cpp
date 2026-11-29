@@ -79,6 +79,7 @@ namespace CoAPetBattles::Battle
 
         Engine::Battle& Eng() { return _eng; }
         void SetBoss(uint32_t boss) { _boss = boss; }
+        void SetWild(bool wild) { _wild = wild; }
         bool Over() const { return _over; }
         bool Waiting() const { return _waiting; }
         uint32_t LastAct() const { return _lastAct; }
@@ -761,6 +762,8 @@ namespace CoAPetBattles::Battle
             bool const win = result == "win";
             if (win && _boss)
                 _world.BossVictory(_character, _boss);
+            if (win && _wild)
+                _world.WildVictory(_character);
             std::shared_ptr<Session> self = shared_from_this();
             _battles.GetScheduler().After(win ? 600 : 1200, [self, win]
             {
@@ -948,6 +951,7 @@ namespace CoAPetBattles::Battle
         uint64_t _character;
         Engine::Battle _eng;
         uint32_t _boss = 0;
+        bool _wild = false;
         bool _over = false;
         bool _waiting = false;
         std::string _turn;
@@ -1159,6 +1163,7 @@ namespace CoAPetBattles::Battle
         double const level = std::max(1.0, std::floor(sum / static_cast<double>(mine.size()) + 0.5));
         std::vector<Engine::Pet> theirs;
         uint32_t boss = 0;
+        bool wild = false;
         if (enemies)
         {
             for (EnemySpec const& enemy : *enemies)
@@ -1166,6 +1171,7 @@ namespace CoAPetBattles::Battle
                 theirs.push_back(BuildEnemy(*_catalog, enemy, _rng));
                 if (enemy.boss)
                     boss = enemy.boss;
+                wild = wild || enemy.wild;
             }
         }
         else
@@ -1180,6 +1186,7 @@ namespace CoAPetBattles::Battle
         }
         auto session = std::make_shared<Session>(*this, character, std::move(mine), std::move(theirs));
         session->SetBoss(boss);
+        session->SetWild(wild && !boss);
         for (Side side : { Side::P, Side::E })
             for (Engine::Pet& pet : session->Eng().Team(side))
             {

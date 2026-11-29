@@ -312,8 +312,11 @@ namespace
             Out("say " + std::to_string(character) + " " + text);
         }
 
+        std::vector<Battle::EnemySpec> startedEnemies;
+
         bool StartBattle(uint64_t character, std::vector<Battle::EnemySpec> enemies) override
         {
+            startedEnemies = enemies;
             std::string text = "start " + std::to_string(character);
             for (Battle::EnemySpec const& e : enemies)
                 text += " " + std::to_string(e.species) + ":" + std::to_string(static_cast<int>(e.level)) + ":" +
@@ -504,6 +507,8 @@ TEST(CoAPetBattlesWild, HighLevelWildPetRemainsASingleOpponent)
     ASSERT_NE(start, world.produced.end());
     EXPECT_EQ(start->rfind("5000 start 1 16907:", 0), 0u) << *start;
     EXPECT_EQ(std::count(start->begin(), start->end(), ' '), 3) << *start;
+    ASSERT_EQ(world.startedEnemies.size(), 1u);
+    EXPECT_TRUE(world.startedEnemies.front().wild);
 }
 
 TEST(CoAPetBattlesWild, ChallengeIsRefusedDuringABattle)

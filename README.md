@@ -106,6 +106,11 @@ numbers are `CoAPetBattles.Wild.*` settings with upstream's values as defaults.
 - **Challenge**: right-click within 12 yards; the pet's level follows the zone's mob-to-pet level range from the seeding
   creature's level. Each wild challenge is one-on-one. A started battle consumes the pet (an adopted critter despawns
   and respawns normally) and keeps that species away from the spot for 90 seconds.
+- **Player experience**: winning a wild battle, a capture included, gives the player the experience of a quest at
+  their level with the most common quest XP tier (QuestXP.dbc difficulty 5: 840 at level 10, 4,370 at 40, 9,310 at
+  59), through the quest rules: `Rate.XP.Quest`, quest-experience auras, challenge modes that drop bonus experience,
+  and nothing at the maximum level. Losses, forfeits, boss battles and `.petbattle fight` battles give none. The pet's
+  own level does not change the amount, so pet battling is a leveling path of its own.
 - **Minimap**: the addon receives `pbw|pets|<dx>,<dy>,<species>,<level>,<name>;...` once a second and `none` once
   when the last pet nearby is gone.
 - **Differences from upstream, by decision**: critters are adopted (upstream's adoption code exists but no species uses

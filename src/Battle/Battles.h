@@ -91,6 +91,7 @@ namespace CoAPetBattles::Battle
         virtual uint32_t SweepStandIns(uint64_t character, float yards) = 0;
         virtual void Refused(uint64_t, std::string const&) { }
         virtual void BossVictory(uint64_t, uint32_t) { }
+        virtual void WildVictory(uint64_t) { }
         virtual void Log(uint64_t, CombatLogEntry const&) { }
     };
 
@@ -102,6 +103,7 @@ namespace CoAPetBattles::Battle
         uint32_t display = 0;
         uint8_t breed = 0;
         uint32_t boss = 0;
+        bool wild = false;
         double healthMultiplier = 1;
         double damageMultiplier = 1;
     };

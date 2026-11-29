@@ -10,7 +10,10 @@
 #include "MapMgr.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
+#include "ScriptMgr.h"
+#include "SpellAuraEffects.h"
 #include "DatabaseEnv.h"
+#include "DBCStores.h"
 #include "GameObject.h"
 #include "Group.h"
 #include "Item.h"
@@ -56,6 +59,8 @@ namespace CoAPetBattles::Battle
         constexpr float FollowMinRate = 1.4f;
         constexpr uint64_t WatchdogMs = 5000;
         constexpr float RangedChase = 8.0f;
+        constexpr uint8 WildXpDifficulty = 5;
+        constexpr uint32 PartyExperienceAura = 818059;
         constexpr float MeleeGap = 0.5f;
 
         struct StandInOf
@@ -406,6 +411,34 @@ namespace CoAPetBattles::Battle
         {
             if (uint32_t const account = Account(character))
                 sBossPets->RecordVictory(account, bossEntry);
+        }
+
+        void WildVictory(uint64_t character) override
+        {
+            Player* player = Find(character);
+            if (!player || !player->IsInWorld() ||
+                player->GetLevel() >= sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL) ||
+                sScriptMgr->OnPlayerShouldBeRewardedWithMoneyInsteadOfExp(player))
+                return;
+            uint8 level = player->GetLevel();
+            sScriptMgr->OnPlayerBeforeGetLevelForXPGain(player, level);
+            QuestXPEntry const* row = sQuestXPStore.LookupEntry(level);
+            if (!row)
+                return;
+            uint32 xp = uint32(row->Exp[WildXpDifficulty] * player->GetQuestRate(false, level));
+            bool const recruitAFriend = player->GetsRecruitAFriendBonus(true);
+            bool const noBonusExperience = sScriptMgr->OnPlayerHasNoBonusExperience(player);
+            xp = uint32(xp * player->GetTotalAuraMultiplier(SPELL_AURA_MOD_XP_QUEST_PCT,
+                [recruitAFriend, noBonusExperience](AuraEffect const* effect)
+                {
+                    if (effect->GetId() == PartyExperienceAura && recruitAFriend)
+                        return false;
+                    return !noBonusExperience || effect->GetAmount() <= 0;
+                }));
+            if (!xp)
+                return;
+            sScriptMgr->OnPlayerGiveXP(player, xp, nullptr, PlayerXPSource::XPSOURCE_QUEST);
+            player->GiveXP(xp, nullptr);
         }
 
         void Refused(uint64_t character, std::string const& command) override
