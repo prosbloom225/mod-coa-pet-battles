@@ -40,12 +40,14 @@ namespace
             uint32_t amount = 0;
             bool crit = false;
             uint32_t visualSpell = 0;
+            bool closeIn = false;
         };
 
         bool eligible = true;
         std::optional<uint64_t> target = Mob;
         double health = 100;
         uint32_t itemLevel = 65;
+        std::optional<AllyKit> kit = AllyFixture::KelpfinKit();
         std::vector<Call> calls;
 
         bool Eligible(uint64_t) const override { return eligible; }
@@ -55,12 +57,12 @@ namespace
         {
             return std::vector<std::optional<EquippedItem>>(15, EquippedItem { itemLevel, false });
         }
-        std::optional<AllyKit> Kit(uint64_t) const override { return AllyFixture::KelpfinKit(); }
+        std::optional<AllyKit> Kit(uint64_t) const override { return kit; }
         std::pair<double, double> PetLevelQuality(uint64_t) const override { return { 25, 4 }; }
         void Strike(uint64_t, uint64_t, uint64_t victim, uint32_t amount, bool crit, uint32_t visualSpell,
-            bool) override
+            bool, bool closeIn) override
         {
-            calls.push_back({ 'S', victim, amount, crit, visualSpell });
+            calls.push_back({ 'S', victim, amount, crit, visualSpell, closeIn });
         }
         void Heal(uint64_t, uint64_t, uint32_t amount, uint32_t visualSpell) override
         {
@@ -203,4 +205,27 @@ TEST(CoAPetBattlesAllyDirector, RunsOncePerRoundFromTheScheduler)
     Arena arena;
     arena.scheduler.RunUntil(300 + 4000);
     EXPECT_EQ(arena.world.Count('S'), 2u);
+}
+
+TEST(CoAPetBattlesAllyDirector, AnAllRangedKitStaysAtRange)
+{
+    Arena arena;
+    arena.Rounds(2);
+    ASSERT_EQ(arena.world.Count('S'), 2u);
+    for (FakeAllyWorld::Call const& call : arena.world.calls)
+        EXPECT_FALSE(call.closeIn);
+}
+
+TEST(CoAPetBattlesAllyDirector, AKitWithAMeleeAbilityClosesIn)
+{
+    Arena arena;
+    AllyKit kit = AllyFixture::KelpfinKit();
+    for (AllyAbility& ability : kit.abilities)
+        if (ability.ability == 233)
+            ability.ranged = false;
+    arena.world.kit = kit;
+    arena.Rounds(2);
+    ASSERT_EQ(arena.world.Count('S'), 2u);
+    for (FakeAllyWorld::Call const& call : arena.world.calls)
+        EXPECT_TRUE(call.closeIn);
 }

@@ -9,6 +9,13 @@ namespace CoAPetBattles::Ally
     {
         constexpr double BaseCritChance = 5;
         constexpr int32_t RollMax = 100;
+
+        bool DealsDamage(AllyAbility const& ability)
+        {
+            auto const hits = [](RoundYield const& yield) { return yield.damagePoints > 0; };
+            return ability.rampMax > 0 || std::any_of(ability.cast.begin(), ability.cast.end(), hits) ||
+                std::any_of(ability.aura.begin(), ability.aura.end(), hits);
+        }
     }
 
     Registry::Registry(AllyWorld& world, Follow::Registry& followers, Battle::Scheduler& scheduler,
@@ -58,7 +65,11 @@ namespace CoAPetBattles::Ally
             entry.petId = petId;
             entry.kit = _world.Kit(character);
             if (entry.kit)
+            {
                 entry.pointsPerRound = DamagePointsPerRound(*entry.kit);
+                entry.closeIn = std::any_of(entry.kit->abilities.begin(), entry.kit->abilities.end(),
+                    [](AllyAbility const& ability) { return !ability.ranged && DealsDamage(ability); });
+            }
         }
         if (!_settings.enabled || !entry.kit || !_world.Eligible(character))
             return Idle(character, handle, entry);
@@ -92,7 +103,7 @@ namespace CoAPetBattles::Ally
         bool const crit = critChance > 0 && _rng.Roll(1, RollMax) > RollMax - critChance;
         uint32_t const amount = uint32_t(std::lround(points * perPoint * factor * (crit ? 2 : 1)));
         if (amount)
-            _world.Strike(character, handle, *target, amount, crit, action.visualSpell, action.ranged);
+            _world.Strike(character, handle, *target, amount, crit, action.visualSpell, action.ranged, entry.closeIn);
     }
 
     void Registry::Tick()

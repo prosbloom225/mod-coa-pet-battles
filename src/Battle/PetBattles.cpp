@@ -56,6 +56,7 @@ namespace CoAPetBattles::Battle
         constexpr float FollowMinRate = 1.4f;
         constexpr uint64_t WatchdogMs = 5000;
         constexpr float RangedChase = 8.0f;
+        constexpr float MeleeGap = 0.5f;
 
         struct StandInOf
         {
@@ -765,7 +766,7 @@ namespace CoAPetBattles::Battle
         }
 
         void Strike(uint64_t character, uint64_t handle, uint64_t target, uint32_t amount, bool crit,
-            uint32_t visualSpell, bool ranged) override
+            uint32_t visualSpell, bool ranged, bool closeIn) override
         {
             Player* owner = Find(character);
             Creature* pet = _followers.Pet(handle);
@@ -773,7 +774,7 @@ namespace CoAPetBattles::Battle
             SpellInfo const* spell = sSpellMgr->GetSpellInfo(visualSpell);
             if (!owner || !pet || !victim || !victim->IsAlive() || !spell)
                 return;
-            Chase(handle, pet, victim, ranged);
+            Approach(handle, pet, victim, closeIn);
             float const reach = ranged ? MaxRange : pet->GetMeleeRange(victim);
             if (!pet->IsInMap(victim) || pet->GetDistance(victim) > reach)
                 return;
@@ -798,7 +799,9 @@ namespace CoAPetBattles::Battle
 
         void Follow(uint64_t character, uint64_t handle) override
         {
-            _chasing.erase(handle);
+            if (_chasing.erase(handle))
+                if (Creature* pet = _followers.Pet(handle))
+                    pet->GetMotionMaster()->MoveIdle();
             _followers.Pace(character, handle);
         }
 
@@ -821,17 +824,17 @@ namespace CoAPetBattles::Battle
             return journal ? journal->Pet(sPetBattles->Followers().Follower(character)) : nullptr;
         }
 
-        void Chase(uint64_t handle, Creature* pet, Unit* victim, bool ranged)
+        void Approach(uint64_t handle, Creature* pet, Unit* victim, bool closeIn)
         {
             auto const chasing = _chasing.find(handle);
-            bool const same = chasing != _chasing.end() && chasing->second == std::make_pair(victim->GetGUID(), ranged);
-            if (same && pet->GetMotionMaster()->GetCurrentMovementGeneratorType() == CHASE_MOTION_TYPE)
+            bool const same = chasing != _chasing.end() &&
+                chasing->second == std::make_pair(victim->GetGUID(), closeIn);
+            if (same && pet->GetMotionMaster()->GetCurrentMovementGeneratorType() == FOLLOW_MOTION_TYPE)
                 return;
-            _chasing[handle] = { victim->GetGUID(), ranged };
-            if (ranged)
-                pet->GetMotionMaster()->MoveChase(victim, RangedChase);
-            else
-                pet->GetMotionMaster()->MoveChase(victim);
+            _chasing[handle] = { victim->GetGUID(), closeIn };
+            float const side = Position::NormalizeOrientation(victim->GetAngle(pet) - victim->GetOrientation());
+            pet->GetMotionMaster()->MoveFollow(victim, closeIn ? MeleeGap : RangedChase, side, MOTION_SLOT_ACTIVE,
+                false, false);
         }
 
         ServerFollowerWorld& _followers;

@@ -155,6 +155,9 @@ combat log shows the pet as the source and the ability's visual spell as the spe
   Recasting a damage-over-time or debuff ability refreshes it. Abilities with no effect the ally carries over (crowd
   control only, percent-of-health heals) are never picked. The follower is marked as created by its owner, so combat
   meters such as Recount can credit it to the owner as a guardian.
+- **Movement**: a pet with any melee ability runs to its target and stays in melee range, as a hunter pet does; an
+  all-ranged pet keeps about 8 yards from it. A melee hit waits until the pet is in reach. Out of combat it follows
+  the owner again.
 - **Damage**: direct hits, ramping hits and damage-over-time auras. A level-25 rare pet averages `Ally.Dps` damage per
   second at `Ally.AnchorItemLevel`, growing by `Ally.Growth` every `Ally.GrowthStep` owner item levels (2,500 at item
   level 65, 3,000 at 72). Each kit is simulated over 100 seeded fights of 240 rounds, with base crit (5%, double
