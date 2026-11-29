@@ -52,6 +52,7 @@ namespace CoAPetBattles::Ally
         struct Entry
         {
             uint32_t petId = 0;
+            double petLevel = 0;
             std::optional<AllyKit> kit;
             double pointsPerRound = 0;
             bool closeIn = false;

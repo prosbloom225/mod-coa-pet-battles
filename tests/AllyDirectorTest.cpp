@@ -48,6 +48,8 @@ namespace
         double health = 100;
         uint32_t itemLevel = 65;
         std::optional<AllyKit> kit = AllyFixture::KelpfinKit();
+        double petLevel = 25;
+        mutable int32_t kitsBuilt = 0;
         std::vector<Call> calls;
 
         bool Eligible(uint64_t) const override { return eligible; }
@@ -57,8 +59,12 @@ namespace
         {
             return std::vector<std::optional<EquippedItem>>(15, EquippedItem { itemLevel, false });
         }
-        std::optional<AllyKit> Kit(uint64_t) const override { return kit; }
-        std::pair<double, double> PetLevelQuality(uint64_t) const override { return { 25, 4 }; }
+        std::optional<AllyKit> Kit(uint64_t) const override
+        {
+            ++kitsBuilt;
+            return kit;
+        }
+        std::pair<double, double> PetLevelQuality(uint64_t) const override { return { petLevel, 4 }; }
         void Strike(uint64_t, uint64_t, uint64_t victim, uint32_t amount, bool crit, uint32_t visualSpell,
             bool, bool closeIn) override
         {
@@ -228,4 +234,16 @@ TEST(CoAPetBattlesAllyDirector, AKitWithAMeleeAbilityClosesIn)
     ASSERT_EQ(arena.world.Count('S'), 2u);
     for (FakeAllyWorld::Call const& call : arena.world.calls)
         EXPECT_TRUE(call.closeIn);
+}
+
+TEST(CoAPetBattlesAllyDirector, RebuildsTheKitWhenThePetLevels)
+{
+    Arena arena;
+    arena.Rounds(2);
+    EXPECT_EQ(arena.world.kitsBuilt, 1);
+    arena.world.petLevel = 20;
+    arena.Rounds(1);
+    EXPECT_EQ(arena.world.kitsBuilt, 2);
+    arena.Rounds(1);
+    EXPECT_EQ(arena.world.kitsBuilt, 2);
 }

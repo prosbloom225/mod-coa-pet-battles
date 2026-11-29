@@ -60,7 +60,8 @@ and the active team. Playerbot sessions get no journal.
   when its revision is newer than the stored row. A stored pet that no longer fits the data stays in the database,
   still counts as owned and is hidden until the data fits again. Deleting the account deletes its rows.
 - **GM commands** (selected player or self): `.petbattle journal`, `grant <species> [level] [quality]`,
-  `xp <species> <enemyLevel>`, `health <species> <hp>`, `heal`, `picks <species> <a1> <a2> <a3>`,
+  `xp <species> <enemyLevel>`, `level <species> <level>` (sets an owned pet's level, 1 to the maximum, with no XP
+  and full health), `health <species> <hp>`, `heal`, `picks <species> <a1> <a2> <a3>`,
   `team <n> <s1> <s2> <s3>`, `team active <n>` and `reload` (reads the journal back from the database).
 - Two characters of one account online at once share one journal; the gameplay harness gives every actor its own
   account, so that rule is covered by a unit test only.

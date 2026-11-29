@@ -77,6 +77,7 @@ namespace
                 { "journal", HandleJournal, SEC_GAMEMASTER, Console::No },
                 { "grant", HandleGrant, SEC_GAMEMASTER, Console::No },
                 { "xp", HandleXp, SEC_GAMEMASTER, Console::No },
+                { "level", HandleLevel, SEC_GAMEMASTER, Console::No },
                 { "health", HandleHealth, SEC_GAMEMASTER, Console::No },
                 { "heal", HandleHeal, SEC_GAMEMASTER, Console::No },
                 { "picks", HandlePicks, SEC_GAMEMASTER, Console::No },
@@ -183,6 +184,23 @@ namespace
             sPetJournals->Flush(*target->journal);
             handler->SendSysMessage(SpeciesName(species) + " gains " + std::to_string(gain->gained) + " xp, now L" +
                 std::to_string(gain->level));
+            return true;
+        }
+
+        static bool HandleLevel(ChatHandler* handler, uint32 species, uint8 level)
+        {
+            std::optional<Target> target = JournalOf(handler);
+            if (!target)
+                return false;
+            uint32_t const petId = target->journal->PetIdForSpecies(species);
+            std::optional<uint8_t> const set = target->journal->SetLevel(petId, level);
+            if (!set)
+            {
+                handler->SendErrorMessage("not owned", false);
+                return false;
+            }
+            sPetJournals->Flush(*target->journal);
+            handler->SendSysMessage(SpeciesName(species) + " is now L" + std::to_string(*set));
             return true;
         }
 

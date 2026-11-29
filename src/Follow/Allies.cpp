@@ -59,10 +59,12 @@ namespace CoAPetBattles::Ally
     void Registry::Act(uint64_t character, uint64_t handle, Entry& entry)
     {
         uint32_t const petId = _followers.Follower(character);
-        if (entry.petId != petId || !entry.kit)
+        double const petLevel = _world.PetLevelQuality(character).first;
+        if (entry.petId != petId || entry.petLevel != petLevel || !entry.kit)
         {
             entry = Entry();
             entry.petId = petId;
+            entry.petLevel = petLevel;
             entry.kit = _world.Kit(character);
             if (entry.kit)
             {

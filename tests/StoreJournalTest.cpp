@@ -93,6 +93,23 @@ TEST(CoAPetBattlesJournal, GrantXpAmountSplitsRewardsAndCarriesOver)
     EXPECT_EQ(journal.Pet(20)->xp, 35u);
 }
 
+TEST(CoAPetBattlesJournal, SetLevelClampsResetsXpAndHeals)
+{
+    OwnedPet pet = Owned(10, 3);
+    pet.xp = 50;
+    pet.health = 5;
+    pet.healthAt = 100;
+    Journal journal = Make({ pet });
+    EXPECT_EQ(journal.SetLevel(10, 25), std::optional<uint8_t>(25));
+    EXPECT_EQ(journal.Pet(10)->level, 25);
+    EXPECT_EQ(journal.Pet(10)->xp, 0u);
+    EXPECT_EQ(journal.Pet(10)->health, 0u);
+    EXPECT_EQ(journal.SetLevel(10, 40), std::optional<uint8_t>(25));
+    EXPECT_EQ(journal.SetLevel(10, 0), std::optional<uint8_t>(1));
+    EXPECT_EQ(journal.Pet(10)->level, 1);
+    EXPECT_FALSE(journal.SetLevel(20, 5).has_value());
+}
+
 TEST(CoAPetBattlesJournal, GrantXpAtMaxLevelGivesNothing)
 {
     Journal journal = Make({ Owned(10, 25), Owned(20, 24) });
