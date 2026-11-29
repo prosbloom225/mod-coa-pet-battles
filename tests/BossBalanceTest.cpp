@@ -51,6 +51,15 @@ namespace
         return pool;
     }
 
+    std::string ForcedSwap(Engine::Battle& battle)
+    {
+        std::vector<Engine::Pet> const& team = battle.Team(Engine::Side::P);
+        for (size_t i = 0; i < team.size(); ++i)
+            if (team[i].hp > 0)
+                return "S" + std::to_string(i + 1);
+        return "S1";
+    }
+
     Tally Play(size_t teamSize)
     {
         Engine::Catalog const& catalog = BalanceCatalog();
@@ -81,7 +90,8 @@ namespace
             while (round < RoundLimit && status != "win" && status != "loss")
             {
                 ++round;
-                std::string const commandP = Engine::AI(battle, Engine::Side::P);
+                std::string const commandP = status == "force" ? ForcedSwap(battle)
+                    : Engine::AI(battle, Engine::Side::P);
                 std::string const commandE = Engine::AI(battle, Engine::Side::E);
                 status = Engine::Round(battle, commandP, commandE).status;
             }
@@ -96,7 +106,7 @@ namespace
         return tally;
     }
 
-    void Report(char const* label, Tally const& tally)
+    void PrintTally(char const* label, Tally const& tally)
     {
         std::cout << "[Boss balance] Lucifron (level 25 rare, multipliers 1) vs " << label << ": player wins "
                   << tally.playerWins << ", boss wins " << tally.bossWins << ", unfinished " << tally.unfinished
@@ -107,13 +117,13 @@ namespace
 TEST(CoAPetBattlesBossBalance, LucifronAgainstRareTeamsOfThree)
 {
     Tally const tally = Play(3);
-    Report("random level-25 rare teams of three", tally);
+    PrintTally("random level-25 rare teams of three", tally);
     EXPECT_EQ(tally.playerWins + tally.bossWins + tally.unfinished, Trials);
 }
 
 TEST(CoAPetBattlesBossBalance, LucifronAgainstSingleRarePets)
 {
     Tally const tally = Play(1);
-    Report("single random level-25 rare pets", tally);
+    PrintTally("single random level-25 rare pets", tally);
     EXPECT_EQ(tally.playerWins + tally.bossWins + tally.unfinished, Trials);
 }
