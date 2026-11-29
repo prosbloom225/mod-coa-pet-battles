@@ -203,6 +203,13 @@ class SqlTest(unittest.TestCase):
         self.assertIn('(950000, 0, 1, 950001)', sql)
         self.assertIn('(950000, 1, 2, 950002)', sql)
 
+    def test_sql_pick_overrides_presentation_mode(self):
+        boss = self.boss_draft()
+        boss['picks'][0]['ranged'] = 0
+        boss['picks'][0]['visual_mode'] = 'melee'
+        sql = draft.write_sql(boss, pet_data(), ability_base=950000)
+        self.assertIn("'[StandardDamage(1,1)] Shadow.', 11, 0, 'melee', 0, 0, 1, 0)", sql)
+
     def test_sql_standin_above_49999(self):
         sql = draft.write_sql(self.boss_draft(entry=60000), pet_data(), ability_base=950000, explicit_standin=9850100)
         self.assertIn('INSERT INTO `coa_pet_standin` (`species`, `entry`) VALUES\n(60000, 9850100);', sql)
@@ -210,8 +217,9 @@ class SqlTest(unittest.TestCase):
     def test_sql_stand_in_touches_only_its_entry(self):
         sql = draft.write_sql(self.boss_draft(), pet_data(), ability_base=950000,
                               template_columns=['entry', 'name', 'faction', 'ScriptName'])
-        self.assertIn('DELETE FROM `creature_template` WHERE `entry` = 9812118;', sql)
+        self.assertNotIn('DELETE FROM `creature_template` ', sql)
         self.assertIn('SELECT 9812118 AS `entry`, `src`.`name` AS `name`, 35 AS `faction`', sql)
+        self.assertIn('WHERE `src`.`entry` = 12118) AS `coa_new`\nON DUPLICATE KEY UPDATE `name` = `coa_new`.`name`', sql)
         self.assertIn('DELETE FROM `creature_template_model` WHERE `CreatureID` = 9812118;', sql)
         self.assertNotIn('BETWEEN', sql)
 

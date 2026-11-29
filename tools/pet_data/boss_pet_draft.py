@@ -266,39 +266,39 @@ def write_sql(boss_draft, data, ability_base, explicit_standin=None, template_co
         retail = shown[6] if shown else source[1]
         tooltip = shown[8] if shown else source[4]
         ranged, mode, pre, hop, deals, first = shown[10:16] if shown else (1, 'ranged', 0, 0, 0, 0)
+        ranged = pick.get('ranged', ranged)
+        mode = pick.get('visual_mode', mode)
         presentation_rows.append([entry, pick['slot'], pick['option'], unlock, new_id, pick['name'], retail,
                                   pick['icon'], tooltip, pick['visual_spell'], ranged, mode, pre, hop, deals, first])
     ids = ', '.join(str(row[0]) for row in ability_rows)
-    parts = [
-        f'-- Boss pet: {boss["name"]} ({entry}), drafted by boss_pet_draft.py\n',
-        f'DELETE FROM `coa_pet_boss` WHERE `boss_entry` = {entry};\n',
-        f'DELETE FROM `coa_pet_species` WHERE `entry` = {entry};\n',
-        f'DELETE FROM `coa_pet_presentation` WHERE `species` = {entry};\n',
-        f'DELETE FROM `coa_pet_kit` WHERE `id` = {kit};\n',
-        f'DELETE FROM `coa_pet_kit_ability` WHERE `kit` = {kit};\n',
-        f'DELETE FROM `coa_pet_ability` WHERE `id` IN ({ids});\n',
-        f'DELETE FROM `coa_pet_ability_turn` WHERE `ability` IN ({ids});\n',
-        f'DELETE FROM `coa_pet_ability_effect` WHERE `ability` IN ({ids});\n',
-        rows_sql('coa_pet_kit', ['id', 'name', 'family', 'power', 'speed', 'stamina'],
-                 [[kit, boss['name'], family, power, speed, stamina]]),
-        rows_sql('coa_pet_ability', ['id', 'name', 'family', 'cooldown', 'description', 'base'], ability_rows),
-        rows_sql('coa_pet_ability_turn', ['ability', 'turn_index', 'turn', 'event'], turn_rows),
-        rows_sql('coa_pet_ability_effect', ['ability', 'turn_index', 'effect_index', 'property', 'aura', 'param0',
-                                            'param1', 'param2', 'param3', 'param4', 'param5'], effect_rows),
-        rows_sql('coa_pet_kit_ability', ['kit', 'slot', 'unlock_level', 'ability'], kit_rows),
-        rows_sql('coa_pet_species', ['entry', 'name', 'kit', 'wild', 'companion', 'critter', 'synthetic', 'standin',
-                                     'icon', 'scale'],
-                 [[entry, boss['name'], kit, 0, 0, 0, 0, 1, boss_draft['picks'][0]['icon'], 0.0]]),
-        rows_sql('coa_pet_presentation', ['species', 'slot', 'option', 'unlock_level', 'ability', 'name',
-                                          'retail_name', 'icon', 'tooltip', 'visual_spell', 'ranged', 'visual_mode',
-                                          'pre_spell', 'hop', 'spell_deals_damage', 'goes_first'], presentation_rows),
-        rows_sql('coa_pet_boss', ['boss_entry', 'species', 'map', 'encounter', 'level', 'health_multiplier',
-                                  'damage_multiplier', 'comment'],
-                 [[entry, entry, boss['map'], boss.get('encounter'), BOSS_LEVEL, None, None, boss['name']]]),
-    ]
+    tables = []
     if explicit_standin:
-        parts.insert(1, f'DELETE FROM `coa_pet_standin` WHERE `species` = {entry};\n')
-        parts.append(rows_sql('coa_pet_standin', ['species', 'entry'], [[entry, explicit_standin]]))
+        tables.append(('coa_pet_standin', f'`species` = {entry}', ['species', 'entry'], [[entry, explicit_standin]]))
+    tables += [
+        ('coa_pet_kit', f'`id` = {kit}', ['id', 'name', 'family', 'power', 'speed', 'stamina'],
+         [[kit, boss['name'], family, power, speed, stamina]]),
+        ('coa_pet_ability', f'`id` IN ({ids})', ['id', 'name', 'family', 'cooldown', 'description', 'base'],
+         ability_rows),
+        ('coa_pet_ability_turn', f'`ability` IN ({ids})', ['ability', 'turn_index', 'turn', 'event'], turn_rows),
+        ('coa_pet_ability_effect', f'`ability` IN ({ids})', ['ability', 'turn_index', 'effect_index', 'property',
+                                                             'aura', 'param0', 'param1', 'param2', 'param3',
+                                                             'param4', 'param5'], effect_rows),
+        ('coa_pet_kit_ability', f'`kit` = {kit}', ['kit', 'slot', 'unlock_level', 'ability'], kit_rows),
+        ('coa_pet_species', f'`entry` = {entry}', ['entry', 'name', 'kit', 'wild', 'companion', 'critter',
+                                                   'synthetic', 'standin', 'icon', 'scale'],
+         [[entry, boss['name'], kit, 0, 0, 0, 0, 1, boss_draft['picks'][0]['icon'], 0.0]]),
+        ('coa_pet_presentation', f'`species` = {entry}', ['species', 'slot', 'option', 'unlock_level', 'ability',
+                                                          'name', 'retail_name', 'icon', 'tooltip', 'visual_spell',
+                                                          'ranged', 'visual_mode', 'pre_spell', 'hop',
+                                                          'spell_deals_damage', 'goes_first'], presentation_rows),
+        ('coa_pet_boss', f'`boss_entry` = {entry}', ['boss_entry', 'species', 'map', 'encounter', 'level',
+                                                     'health_multiplier', 'damage_multiplier', 'comment'],
+         [[entry, entry, boss['map'], boss.get('encounter'), BOSS_LEVEL, None, None, boss['name']]]),
+    ]
+    parts = [f'-- Boss pet: {boss["name"]} ({entry}), drafted by boss_pet_draft.py\n']
+    for table, where, columns, rows in tables:
+        parts.append(f'DELETE FROM `{table}` WHERE {where};\n')
+        parts.append(rows_sql(table, columns, rows))
     if template_columns:
         parts.append(stand_in_sql(entry, explicit_standin or sql_writer.STAND_IN_BASE + entry, template_columns))
     return ''.join(parts)
@@ -310,10 +310,11 @@ def stand_in_sql(entry, stand_in, template_columns):
 
     columns = ', '.join(f'`{column}`' for column in template_columns)
     selected = ', '.join(f'{expression(column)} AS `{column}`' for column in template_columns)
+    updates = ', '.join(f'`{column}` = `coa_new`.`{column}`' for column in template_columns if column != 'entry')
     return (
-        f'DELETE FROM `creature_template` WHERE `entry` = {stand_in};\n'
         f'INSERT INTO `creature_template` ({columns})\n'
-        f'SELECT {selected} FROM `creature_template` AS `src` WHERE `src`.`entry` = {entry};\n'
+        f'SELECT * FROM (SELECT {selected} FROM `creature_template` AS `src` WHERE `src`.`entry` = {entry}) '
+        f'AS `coa_new`\nON DUPLICATE KEY UPDATE {updates};\n'
         f'DELETE FROM `creature_template_model` WHERE `CreatureID` = {stand_in};\n'
         'INSERT INTO `creature_template_model` (`CreatureID`, `Idx`, `CreatureDisplayID`, `DisplayScale`, '
         f'`Probability`, `VerifiedBuild`) SELECT {stand_in}, `Idx`, `CreatureDisplayID`, `DisplayScale`, '
@@ -328,11 +329,11 @@ def stand_in_sql(entry, stand_in, template_columns):
 FACT_QUERIES = {
     'boss': 'SELECT ct.`entry`, ct.`name`, ct.`type`, ct.`DamageModifier` AS damage, ct.`BaseAttackTime` AS '
             'attack_time, f.`hp_d0` AS health, b.`boss_id` AS encounter, (SELECT c.`map` FROM `creature` c WHERE '
-            'c.`id1` = ct.`entry` LIMIT 1) AS map FROM `creature_template` ct LEFT JOIN `coa_boss_flex` f ON '
+            'c.`id` = ct.`entry` LIMIT 1) AS map FROM `creature_template` ct LEFT JOIN `coa_boss_flex` f ON '
             'f.`entry` = ct.`entry` LEFT JOIN `coa_boss` b ON b.`entry` = ct.`entry` WHERE ct.`entry` = {entry}',
     'peers': 'SELECT ct.`entry`, ct.`DamageModifier` AS damage, ct.`BaseAttackTime` AS attack_time, f.`hp_d0` AS '
              'health FROM `coa_boss` b JOIN `creature_template` ct ON ct.`entry` = b.`entry` LEFT JOIN '
-             '`coa_boss_flex` f ON f.`entry` = b.`entry` WHERE EXISTS (SELECT 1 FROM `creature` c WHERE c.`id1` = '
+             '`coa_boss_flex` f ON f.`entry` = b.`entry` WHERE EXISTS (SELECT 1 FROM `creature` c WHERE c.`id` = '
              'b.`entry` AND c.`map` = {map})',
     'schedule': 'SELECT `idx`, `spell_d0` AS spell, `effect_d0` AS effect, `first_ms`, `period_ms`, `hp_pct`, '
                 '`target`, `comment` FROM `coa_boss_schedule` WHERE `entry` = {entry} ORDER BY `idx`',
@@ -341,8 +342,11 @@ FACT_QUERIES = {
 
 
 def mysql_rows(defaults_file, database, query):
-    output = subprocess.run(['mysql', f'--defaults-file={defaults_file}', '-D', database, '--batch', '-e', query],
-                            check=True, capture_output=True, text=True).stdout.splitlines()
+    result = subprocess.run(['mysql', f'--defaults-file={defaults_file}', '-D', database, '--batch', '-e', query],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        raise SystemExit(f'mysql failed: {result.stderr.strip()}')
+    output = result.stdout.splitlines()
     if not output:
         return []
     header = output[0].split('\t')
@@ -416,7 +420,8 @@ def dbc_lookup(dbc_directory):
 
 def pet_data_tables():
     world = ROOT / 'data/sql/updates/pending_db_world'
-    return sql_reader.read(sorted(world.glob('rev_*_coa_pet_*.sql')))
+    return sql_reader.read(sorted(path for path in world.glob('rev_*_coa_pet_*.sql')
+                                  if '_coa_pet_boss' not in path.name))
 
 
 def draft(facts, lookup, data):
