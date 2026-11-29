@@ -265,6 +265,36 @@ namespace CoAPetBattles::Store
         return XpGain { gain, pet.level, static_cast<uint8_t>(pet.level - start) };
     }
 
+    std::optional<XpGain> Journal::GrantXpAmount(uint32_t petId, uint32_t amount, uint32_t)
+    {
+        OwnedPet const* owned = Pet(petId);
+        if (!owned)
+            return std::nullopt;
+        if (owned->level >= MaxLevel())
+            return XpGain { 0, owned->level, 0 };
+        OwnedPet pet = *owned;
+        uint8_t const start = pet.level;
+        pet.xp += amount;
+        while (pet.level < MaxLevel())
+        {
+            uint32_t const needed = XpNeeded(*_catalog, pet.level);
+            if (pet.xp < needed)
+                break;
+            pet.xp -= needed;
+            ++pet.level;
+        }
+        if (pet.level >= MaxLevel())
+            pet.xp = 0;
+        if (pet.level > start)
+        {
+            pet.health = 0;
+            pet.healthAt = 0;
+            _fed.erase(petId);
+        }
+        Keep(pet);
+        return XpGain { amount, pet.level, static_cast<uint8_t>(pet.level - start) };
+    }
+
     uint32_t Journal::MaxHealth(OwnedPet const& pet) const
     {
         Engine::SpeciesDef const* def = _catalog->Species(pet.species);

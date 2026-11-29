@@ -438,6 +438,36 @@ TEST(CoAPetBattlesWild, EveryRecordedSituationReplays)
     }
 }
 
+TEST(CoAPetBattlesWild, HighLevelWildPetRemainsASingleOpponent)
+{
+    FakeWorld world;
+    world.ground[0] = 0;
+    Person gm;
+    gm.zone = 3483;
+    world.people[1] = gm;
+    Thing mob;
+    mob.mob = true;
+    mob.order = 1;
+    mob.entry = 16907;
+    mob.x = 8;
+    mob.level = 60;
+    world.things[100] = mob;
+    Engine::SeededRng rng(5);
+    Registry registry(WildCatalog(), Fixture().data, WildSettings(), Scale(), world, rng);
+    world.clock = 5000;
+    registry.Tick();
+    ASSERT_EQ(registry.Count(), 1u);
+    uint64_t const pet = world.lastSpawn;
+    world.things[pet].x = 1;
+    world.things[pet].y = 0;
+    registry.Select(1, pet, 1, 0, 0);
+    ASSERT_EQ(world.produced.size(), 1u);
+    EXPECT_NE(world.produced[0].find("start 1 16907:"), std::string::npos);
+    EXPECT_EQ(world.produced[0].find(" 19189:"), std::string::npos);
+    EXPECT_EQ(world.produced[0].find(" 16578:"), std::string::npos);
+    EXPECT_EQ(std::count(world.produced[0].begin(), world.produced[0].end(), ' '), 4);
+}
+
 TEST(CoAPetBattlesWild, ChallengeIsRefusedDuringABattle)
 {
     FakeWorld world;

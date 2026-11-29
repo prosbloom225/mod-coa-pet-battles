@@ -138,7 +138,6 @@ namespace CoAPetBattles::Wild
             std::vector<uint32_t> const& types, uint32_t now);
         void Remove(uint64_t key, bool startCooldown, bool consume);
         void Scan(WildPlayer const& player, uint32_t now);
-        std::vector<uint32_t> ZonePool(uint32_t zone) const;
         std::vector<Battle::EnemySpec> BuildEnemies(Pet const& pet);
         std::string const& NameOf(uint32_t species) const;
         bool IsWildSpecies(uint32_t species) const;

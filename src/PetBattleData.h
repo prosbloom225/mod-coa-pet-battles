@@ -237,7 +237,6 @@ namespace CoAPetBattles
         float moveRescan = 25;
         uint32_t rescanIdleSeconds = 45;
         float talkRange = 12;
-        uint8_t soloMaxLevel = 2;
         float spotMin = 5;
         float spotMax = 50;
         float maxHeightDifference = 2.5f;

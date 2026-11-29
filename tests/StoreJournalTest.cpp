@@ -84,6 +84,15 @@ TEST(CoAPetBattlesJournal, GrantXpCarriesOverAndHealsOnLevelUp)
     EXPECT_FALSE(journal.GrantXp(20, 5, 300).has_value());
 }
 
+TEST(CoAPetBattlesJournal, GrantXpAmountSplitsRewardsAndCarriesOver)
+{
+    Journal journal = Make({ Owned(10, 1), Owned(20, 1) });
+    EXPECT_EQ(journal.GrantXpAmount(10, 35, 200), (XpGain { 35, 1, 0 }));
+    EXPECT_EQ(journal.GrantXpAmount(20, 35, 200), (XpGain { 35, 1, 0 }));
+    EXPECT_EQ(journal.Pet(10)->xp, 35u);
+    EXPECT_EQ(journal.Pet(20)->xp, 35u);
+}
+
 TEST(CoAPetBattlesJournal, GrantXpAtMaxLevelGivesNothing)
 {
     Journal journal = Make({ Owned(10, 25), Owned(20, 24) });

@@ -312,17 +312,6 @@ namespace CoAPetBattles::Wild
         return "Challenge " + NameOf(found->second.species) + " to a pet battle";
     }
 
-    std::vector<uint32_t> Registry::ZonePool(uint32_t zone) const
-    {
-        std::vector<uint32_t> pool;
-        if (!_data.zones.count(zone))
-            return pool;
-        for (ZoneSpecies const& row : _data.zoneSpecies)
-            if (row.zone == zone)
-                pool.push_back(row.species);
-        return pool;
-    }
-
     std::vector<Battle::EnemySpec> Registry::BuildEnemies(Pet const& pet)
     {
         uint8_t const level = PetLevelOf(pet);
@@ -334,29 +323,6 @@ namespace CoAPetBattles::Wild
         first.quality = Engine::RollQuality(*_catalog, _rng);
         first.breed = Engine::RollBreed(*_catalog, first.species, _rng);
         team.push_back(first);
-        if (level <= _settings.soloMaxLevel)
-            return team;
-        std::vector<uint32_t> pool = ZonePool(pet.zone);
-        if (pool.empty())
-            pool = pet.types.empty() ? std::vector<uint32_t> { pet.species } : pet.types;
-        std::vector<uint32_t> candidates;
-        for (uint32_t species : pool)
-            if (species != pet.species && _data.species.count(species))
-                candidates.push_back(species);
-        if (candidates.empty())
-            candidates.push_back(pet.species);
-        for (int i = 0; i < 2; ++i)
-        {
-            size_t const k = static_cast<size_t>(_rng.Roll(1, static_cast<int32_t>(candidates.size())) - 1);
-            Battle::EnemySpec extra;
-            extra.species = candidates[k];
-            extra.level = level;
-            extra.quality = Engine::RollQuality(*_catalog, _rng);
-            extra.breed = Engine::RollBreed(*_catalog, extra.species, _rng);
-            team.push_back(extra);
-            if (candidates.size() > 1)
-                candidates.erase(candidates.begin() + static_cast<std::ptrdiff_t>(k));
-        }
         return team;
     }
 

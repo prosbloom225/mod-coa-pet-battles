@@ -107,6 +107,7 @@ namespace CoAPetBattles::Store
         bool SetPicks(uint32_t petId, std::array<uint8_t, 3> picks);
         bool SetDisplayOnce(uint32_t petId, uint32_t display);
         std::optional<XpGain> GrantXp(uint32_t petId, uint8_t enemyLevel, uint32_t now);
+        std::optional<XpGain> GrantXpAmount(uint32_t petId, uint32_t amount, uint32_t now);
 
         uint32_t MaxHealth(OwnedPet const& pet) const;
         uint32_t CurrentHealth(OwnedPet const& pet, uint32_t now) const;

@@ -48,9 +48,8 @@ CoAPetBattles.Wild.AwayGraceSeconds = 60
 CoAPetBattles.Wild.MoveRescan = 25
 CoAPetBattles.Wild.RescanIdleSeconds = 45
 
-# Players challenge a wild pet within TalkRange yards. Wild pets up to SoloMaxLevel fight alone.
+# Players challenge one wild pet at a time within TalkRange yards.
 CoAPetBattles.Wild.TalkRange = 12
-CoAPetBattles.Wild.SoloMaxLevel = 2
 
 # Placement: a random spot SpotMin to SpotMax yards from the seeding creature on ground within MaxHeightDifference
 # yards of its height, up to Tries attempts, otherwise FallbackDistance yards away. Wild pets wander Wander yards.

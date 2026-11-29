@@ -55,7 +55,6 @@ TEST(CoAPetBattlesWildRules, SettingsDefaultToUpstream)
     EXPECT_FLOAT_EQ(wild.moveRescan, 25.0f);
     EXPECT_EQ(wild.rescanIdleSeconds, 45u);
     EXPECT_FLOAT_EQ(wild.talkRange, 12.0f);
-    EXPECT_EQ(wild.soloMaxLevel, 2);
     EXPECT_FLOAT_EQ(wild.spotMin, 5.0f);
     EXPECT_FLOAT_EQ(wild.spotMax, 50.0f);
     EXPECT_FLOAT_EQ(wild.maxHeightDifference, 2.5f);
