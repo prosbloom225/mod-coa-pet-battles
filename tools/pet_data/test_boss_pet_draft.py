@@ -230,6 +230,21 @@ class SqlTest(unittest.TestCase):
             self.assertNotIn(table, sql)
 
 
+class DraftTest(unittest.TestCase):
+    def facts(self, map_id):
+        return {'boss': {'entry': 11502, 'name': 'Ragnaros', 'type': 4, 'damage': 20, 'attack_time': 2000,
+                         'health': 900000, 'encounter': 7, 'map': map_id},
+                'peers': [], 'schedule': [], 'damage_info': {}}
+
+    def test_draft_needs_a_map(self):
+        with self.assertRaises(SystemExit):
+            draft.draft(self.facts(None), lookup, pet_data())
+
+    def test_draft_map_override(self):
+        self.assertEqual(draft.draft(self.facts(None), lookup, pet_data(), map_id=409)['boss']['map'], 409)
+        self.assertEqual(draft.draft(self.facts(409), lookup, pet_data())['boss']['map'], 409)
+
+
 class FixtureTest(unittest.TestCase):
     def test_fixture_rows_include_referenced_auras(self):
         lines = draft.fixture_lines(SqlTest().boss_draft(), pet_data(), ability_base=950000, known_abilities=set())

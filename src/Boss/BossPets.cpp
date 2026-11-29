@@ -89,7 +89,8 @@ namespace CoAPetBattles::Boss
             return;
         for (auto const& [entry, boss] : sPetBattleData->Data().bosses)
         {
-            if (boss.map != map->GetId() || !boss.encounter || *boss.encounter != encounter)
+            if (boss.map != map->GetId() || !boss.encounter || *boss.encounter != encounter ||
+                !_spawns.WouldRecord(map->GetInstanceId(), boss, newState, oldState))
                 continue;
             std::optional<SpawnPoint> const point = SpawnPointOf(entry, map);
             if (!point)
@@ -105,12 +106,14 @@ namespace CoAPetBattles::Boss
 
     void BossPets::OnDeath(Unit* unit)
     {
-        std::lock_guard<std::mutex> guard(_lock);
         Creature* creature = unit ? unit->ToCreature() : nullptr;
         if (!Enabled() || !creature || !creature->GetMap()->IsDungeon())
             return;
         BossDef const* boss = sPetBattleData->FindBoss(creature->GetEntry());
         if (!boss || boss->encounter || boss->map != creature->GetMapId())
+            return;
+        std::lock_guard<std::mutex> guard(_lock);
+        if (_spawns.Find(creature->GetInstanceId(), boss->bossEntry))
             return;
         std::optional<SpawnPoint> const point = SpawnPointOf(boss->bossEntry, creature->GetMap());
         if (!point)

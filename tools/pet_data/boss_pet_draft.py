@@ -397,11 +397,12 @@ def mysql_rows(defaults_file, database, query):
     return rows
 
 
-def facts_from_database(entry, defaults_file, database):
+def facts_from_database(entry, defaults_file, database, map_id=None):
     boss_rows = mysql_rows(defaults_file, database, FACT_QUERIES['boss'].format(entry=int(entry)))
     if not boss_rows:
         raise SystemExit(f'creature {entry} not found')
     boss = boss_rows[0]
+    boss['map'] = map_id or boss['map']
     peers = mysql_rows(defaults_file, database, FACT_QUERIES['peers'].format(map=int(boss['map'] or 0)))
     schedule = mysql_rows(defaults_file, database, FACT_QUERIES['schedule'].format(entry=int(entry)))
     damage_info = {row['spell_id']: row['info_d0'] for row in
@@ -463,8 +464,11 @@ def pet_data_tables():
                                   if '_coa_pet_boss' not in path.name))
 
 
-def draft(facts, lookup, data):
-    boss = facts['boss']
+def draft(facts, lookup, data, map_id=None):
+    boss = dict(facts['boss'])
+    boss['map'] = map_id or boss.get('map')
+    if not boss['map']:
+        raise SystemExit(f'boss {boss["entry"]} has no creature spawn; pass --map with its instance map')
     stats = stat_modifiers(BossStats(boss['health'] or 0, boss['damage'] or 0, boss['attack_time'] or 0),
                            [BossStats(p['health'] or 0, p['damage'] or 0, p['attack_time'] or 0)
                             for p in facts['peers']])
@@ -491,6 +495,7 @@ def main(arguments=None):
     make.add_argument('--facts')
     make.add_argument('--defaults-file')
     make.add_argument('--database', default='acore_world')
+    make.add_argument('--map', type=int)
     make.add_argument('--out', required=True)
     fixture = sub.add_parser('fixture')
     fixture.add_argument('--draft', required=True)
@@ -506,10 +511,10 @@ def main(arguments=None):
         if args.facts:
             facts = json.loads(Path(args.facts).read_text(encoding='utf-8'))
         elif args.defaults_file:
-            facts = facts_from_database(args.boss, args.defaults_file, args.database)
+            facts = facts_from_database(args.boss, args.defaults_file, args.database, args.map)
         else:
             parser.error('draft needs --facts or --defaults-file')
-        result = draft(facts, dbc_lookup(args.dbc), pet_data_tables())
+        result = draft(facts, dbc_lookup(args.dbc), pet_data_tables(), args.map)
         Path(args.out).write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
         return 0
     boss_draft = json.loads(Path(args.draft).read_text(encoding='utf-8'))

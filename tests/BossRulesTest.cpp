@@ -122,3 +122,16 @@ TEST(CoAPetBattlesBossRules, WaitingListsOnlyThatInstance)
     EXPECT_EQ(spawns.Waiting(Instance + 1).size(), 1u);
     EXPECT_TRUE(spawns.Waiting(Instance + 2).empty());
 }
+
+TEST(CoAPetBattlesBossRules, WouldRecordMatchesOnEncounterState)
+{
+    BossSpawns spawns;
+    EXPECT_FALSE(spawns.WouldRecord(Instance, Lucifron(), EncounterDone, EncounterLoading));
+    EXPECT_FALSE(spawns.WouldRecord(Instance, Lucifron(), EncounterDone, EncounterDone));
+    EXPECT_FALSE(spawns.WouldRecord(Instance, Lucifron(), InProgress, NotStarted));
+    EXPECT_FALSE(spawns.WouldRecord(Instance, Wanderer(), EncounterDone, InProgress));
+    EXPECT_TRUE(spawns.WouldRecord(Instance, Lucifron(), EncounterDone, InProgress));
+    spawns.OnEncounterState(Instance, Lucifron(), EncounterDone, InProgress, Spot());
+    EXPECT_FALSE(spawns.WouldRecord(Instance, Lucifron(), EncounterDone, InProgress));
+    EXPECT_TRUE(spawns.WouldRecord(Instance + 1, Lucifron(), EncounterDone, InProgress));
+}

@@ -41,6 +41,7 @@ namespace CoAPetBattles::Boss
     public:
         std::optional<SpawnRow> OnEncounterState(uint32_t instanceId, BossDef const& boss, uint8_t newState,
             uint8_t oldState, SpawnPoint at);
+        bool WouldRecord(uint32_t instanceId, BossDef const& boss, uint8_t newState, uint8_t oldState) const;
         std::optional<SpawnRow> OnDeath(uint32_t instanceId, BossDef const& boss, SpawnPoint at);
         std::vector<SpawnRow> Waiting(uint32_t instanceId) const;
         SpawnRow const* Find(uint32_t instanceId, uint32_t bossEntry) const;

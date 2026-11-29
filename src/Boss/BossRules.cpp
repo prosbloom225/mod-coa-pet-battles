@@ -5,9 +5,15 @@ namespace CoAPetBattles::Boss
     std::optional<SpawnRow> BossSpawns::OnEncounterState(uint32_t instanceId, BossDef const& boss, uint8_t newState,
         uint8_t oldState, SpawnPoint at)
     {
-        if (!boss.encounter || newState != EncounterDone || oldState == EncounterDone || oldState == EncounterLoading)
+        if (!WouldRecord(instanceId, boss, newState, oldState))
             return std::nullopt;
         return Record(instanceId, boss, at);
+    }
+
+    bool BossSpawns::WouldRecord(uint32_t instanceId, BossDef const& boss, uint8_t newState, uint8_t oldState) const
+    {
+        return boss.encounter && newState == EncounterDone && oldState != EncounterDone &&
+            oldState != EncounterLoading && !Find(instanceId, boss.bossEntry);
     }
 
     std::optional<SpawnRow> BossSpawns::OnDeath(uint32_t instanceId, BossDef const& boss, SpawnPoint at)
