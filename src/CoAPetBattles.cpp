@@ -1,12 +1,17 @@
 #include "AccountScript.h"
 #include "AllCreatureScript.h"
+#include "AllMapScript.h"
 #include "Battle/PetBattles.h"
+#include "Boss/BossPets.h"
+#include "GlobalScript.h"
+#include "InstanceScript.h"
 #include "PetBattleDataStore.h"
 #include "Player.h"
 #include "PlayerScript.h"
 #include "Protocol/AddonChannel.h"
 #include "SharedDefines.h"
 #include "Store/PetJournalStore.h"
+#include "UnitScript.h"
 #include "Wild/WildPets.h"
 #include "WorldScript.h"
 
@@ -34,6 +39,7 @@ namespace
         void OnStartup() override
         {
             sPetBattleData->Load();
+            sBossPets->Load();
             for (char const* action : { "start", "cmd", "quit", "clean" })
                 Forward("pbt", action);
             for (char const* action : { "list", "abil", "setabil", "setteam", "active", "feed", "summon", "dismiss",
@@ -98,12 +104,51 @@ namespace
 
         bool CanCreatureGossipHello(Player* player, Creature* creature) override
         {
-            return sWildPets->Hello(player, creature);
+            return sBossPets->Hello(player, creature) || sWildPets->Hello(player, creature);
         }
 
         bool CanCreatureGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 action) override
         {
-            return sWildPets->Select(player, creature, action);
+            return sBossPets->Select(player, creature, action) || sWildPets->Select(player, creature, action);
+        }
+    };
+
+    class PetBattlesBossEncounters : public GlobalScript
+    {
+    public:
+        PetBattlesBossEncounters() : GlobalScript("coa_pet_battles_boss_encounters",
+            { GLOBALHOOK_ON_BEFORE_SET_BOSS_STATE, GLOBALHOOK_ON_INSTANCEID_REMOVED }) { }
+
+        void OnBeforeSetBossState(uint32 id, EncounterState newState, EncounterState oldState, Map* instance) override
+        {
+            sBossPets->OnBossState(id, uint8_t(newState), uint8_t(oldState), instance);
+        }
+
+        void OnInstanceIdRemoved(uint32 instanceId) override
+        {
+            sBossPets->OnInstanceRemoved(instanceId);
+        }
+    };
+
+    class PetBattlesBossDeaths : public UnitScript
+    {
+    public:
+        PetBattlesBossDeaths() : UnitScript("coa_pet_battles_boss_deaths", true, { UNITHOOK_ON_UNIT_DEATH }) { }
+
+        void OnUnitDeath(Unit* unit, Unit* /*killer*/) override
+        {
+            sBossPets->OnDeath(unit);
+        }
+    };
+
+    class PetBattlesBossMaps : public AllMapScript
+    {
+    public:
+        PetBattlesBossMaps() : AllMapScript("coa_pet_battles_boss_maps", { ALLMAPHOOK_ON_PLAYER_ENTER_ALL }) { }
+
+        void OnPlayerEnterAll(Map* map, Player* player) override
+        {
+            sBossPets->OnPlayerEnter(map, player);
         }
     };
 
@@ -127,5 +172,8 @@ void AddSC_coa_pet_battles()
     new PetBattlesPlayer();
     new PetBattlesAccount();
     new PetBattlesWildCreatures();
+    new PetBattlesBossEncounters();
+    new PetBattlesBossDeaths();
+    new PetBattlesBossMaps();
     AddSC_coa_pet_battles_commands();
 }

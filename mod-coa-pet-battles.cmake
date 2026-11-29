@@ -14,6 +14,7 @@ file(GLOB COA_PET_BATTLES_STORE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Battle/PetScale.cpp"
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Battle/Battles.cpp"
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Wild/Wild.cpp"
+    "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Boss/BossRules.cpp"
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Follow/Followers.cpp")
 file(GLOB COA_PET_BATTLES_TEST_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/tests/*.cpp")

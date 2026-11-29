@@ -1,4 +1,5 @@
 #include "PetBattles.h"
+#include "Boss/BossPets.h"
 #include "CellImpl.h"
 #include "Creature.h"
 #include "GameTime.h"
@@ -11,6 +12,7 @@
 #include "ObjectMgr.h"
 #include "DatabaseEnv.h"
 #include "GameObject.h"
+#include "Engine/PetFactory.h"
 #include "PetBattleDataStore.h"
 #include "Present/Packets.h"
 #include "Player.h"
@@ -383,6 +385,12 @@ namespace CoAPetBattles::Battle
         }
         void Suppress(uint64_t character, bool on) override { sPetBattles->Followers().Suppress(character, on); }
 
+        void BossVictory(uint64_t character, uint32_t bossEntry) override
+        {
+            if (uint32_t const account = Account(character))
+                sBossPets->RecordVictory(account, bossEntry);
+        }
+
         void Refused(uint64_t character, std::string const& command) override
         {
             LOG_INFO("module", "Pet battle: character {} sent '{}', which is not offered; the turn is sent again",
@@ -722,6 +730,23 @@ namespace CoAPetBattles::Battle
     {
         Battles* battles = player ? Current() : nullptr;
         return battles && battles->Start(Character(player), std::move(enemies));
+    }
+
+    bool PetBattles::StartBoss(Player* player, BossDef const& boss)
+    {
+        Battles* battles = player ? Current() : nullptr;
+        if (!battles)
+            return false;
+        BossSettings const& settings = sPetBattleData->Boss();
+        EnemySpec enemy;
+        enemy.species = boss.species;
+        enemy.level = boss.level;
+        enemy.quality = 4;
+        enemy.breed = Engine::RollBreed(*battles->GetCatalog(), boss.species, _rng);
+        enemy.boss = boss.bossEntry;
+        enemy.healthMultiplier = BossHealthMultiplier(boss, settings);
+        enemy.damageMultiplier = BossDamageMultiplier(boss, settings);
+        return battles->Start(Character(player), std::vector<EnemySpec> { enemy });
     }
 
     Follow::Registry& PetBattles::Followers()

@@ -230,5 +230,22 @@ class SqlTest(unittest.TestCase):
             self.assertNotIn(table, sql)
 
 
+class FixtureTest(unittest.TestCase):
+    def test_fixture_rows_include_referenced_auras(self):
+        lines = draft.fixture_lines(SqlTest().boss_draft(), pet_data(), ability_base=950000, known_abilities=set())
+        tables = [line.split('\t')[0] for line in lines]
+        self.assertIn('coa_pet_species\t12118\tLucifron\t950000\t0\t0\t0\t0\t1\tSpell_Shadow_ShadowBolt\t0.0', lines)
+        self.assertIn('coa_pet_ability\t7\tDoomed\t5\t0\t\t0', lines)
+        self.assertIn('coa_pet_ability_turn\t7\t1\t0\t3', lines)
+        self.assertIn('coa_pet_ability_effect\t7\t1\t1\t24\t0\t40\t100\t0\t0\t0\t0', lines)
+        self.assertNotIn('coa_pet_boss', tables)
+        self.assertNotIn('coa_pet_standin', tables)
+
+    def test_fixture_skips_known_abilities(self):
+        lines = draft.fixture_lines(SqlTest().boss_draft(), pet_data(), ability_base=950000, known_abilities={7})
+        self.assertFalse(any(line.startswith('coa_pet_ability_turn\t7\t') for line in lines))
+        self.assertFalse(any(line.startswith('coa_pet_ability\t7\t') for line in lines))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,40 @@
+coa_pet_species	12118	Lucifron	5100000	0	0	0	0	1	Spell_Shadow_ShadowBolt	0.0
+coa_pet_kit	5100000	Lucifron	0	384	398	283
+coa_pet_kit_ability	5100000	0	1	5100001
+coa_pet_kit_ability	5100000	0	10	5100002
+coa_pet_kit_ability	5100000	1	2	5100003
+coa_pet_kit_ability	5100000	1	15	5100004
+coa_pet_kit_ability	5100000	2	4	5100005
+coa_pet_ability	5100001	Shadow Bolt	3	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Shocks the target with dark energy, dealing [StandardDamage(1, 1)] [School()] damage.	0
+coa_pet_ability	5100002	Fierce Blow	7	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Smash the enemy, dealing [StandardDamage(1, 1)] [School()] damage.	0
+coa_pet_ability	5100003	Impending Doom	3	5	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(5,1,217)] [School()] damage after [numTurns(217)-1] |4round:rounds;.	0
+coa_pet_ability	5100004	Suppressing Shadows	6	3	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Engulfs the enemy in dark flame, dealing [StandardDamage(1,1)] [School()] damage and causing the target to receive [abs(abilityStateMod(66,793))]% less healing for [duration(1,2)] |4round:rounds.	0
+coa_pet_ability	5100005	Curse of Lucifron	5	1	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage and reduces the target's speed by [abs(abilityStateMod(25,470))]% and damage done by [abs(abilityStateMod(23,470))]% for [duration(1,2)] |4round:rounds;.	0
+coa_pet_ability	217	Curse of Doom	3	0	Deals [StandardDamage(5,1)] [School()] damage when the effect ends.  [StandardAccuracy(5,1)] |cffffffffHit Chance|r	0
+coa_pet_ability_turn	5100001	1	0	255
+coa_pet_ability_turn	5100002	1	0	255
+coa_pet_ability_turn	5100003	1	0	255
+coa_pet_ability_turn	5100004	1	0	255
+coa_pet_ability_turn	5100005	1	0	255
+coa_pet_ability_turn	217	1	0	255
+coa_pet_ability_turn	217	2	0	255
+coa_pet_ability_turn	217	3	0	255
+coa_pet_ability_turn	217	4	0	255
+coa_pet_ability_turn	217	5	0	255
+coa_pet_ability_effect	5100001	1	1	222	0	22	100	60	0	0	0
+coa_pet_ability_effect	5100002	1	1	222	0	22	100	60	0	0	0
+coa_pet_ability_effect	5100003	1	1	50	217	0	100	4	0	0	0
+coa_pet_ability_effect	5100004	1	1	24	0	25	100	0	0	0	0
+coa_pet_ability_effect	5100004	1	2	50	793	1	100	2	0	0	0
+coa_pet_ability_effect	5100005	1	1	24	0	10	100	0	0	0	0
+coa_pet_ability_effect	5100005	1	2	50	470	1	100	1	0	0	0
+coa_pet_ability_effect	217	1	1	22	0	0	100	0	0	0	0
+coa_pet_ability_effect	217	2	1	22	0	0	100	0	0	0	0
+coa_pet_ability_effect	217	3	1	22	0	0	100	0	0	0	0
+coa_pet_ability_effect	217	4	1	22	0	0	100	0	0	0	0
+coa_pet_ability_effect	217	5	1	24	0	40	100	0	0	0	0
+coa_pet_presentation	12118	0	1	1	5100001	Shadow Bolt	Shadow Shock	Spell_Shadow_ShadowBolt	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1, 1)] [School()] damage.	2105213	1	ranged	0	0	0	0
+coa_pet_presentation	12118	0	2	10	5100002	Fierce Blow	Smash	Ability_Rogue_Ambush	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1, 1)] [School()] damage.	975011	0	melee	0	0	0	0
+coa_pet_presentation	12118	1	1	2	5100003	Impending Doom	Curse of Doom	Spell_Shadow_NightOfTheDead	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(5,1,217)] [School()] damage after [numTurns(217)-1] |4round:rounds;.	2105201	1	ranged	0	0	0	0
+coa_pet_presentation	12118	1	2	15	5100004	Suppressing Shadows	Darkflame	Ability_Creature_Disease_05	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1,1)] [School()] damage and causing the target to receive [abs(abilityStateMod(66,793))]% less healing for [duration(1,2)] |4round:rounds.	2105218	1	ranged	0	0	0	0
+coa_pet_presentation	12118	2	1	4	5100005	Curse of Lucifron	Weakness	Spell_Shadow_BlackPlague	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage and reduces the target's speed by [abs(abilityStateMod(25,470))]% and damage done by [abs(abilityStateMod(23,470))]% for [duration(1,2)] |4round:rounds;.	2105207	1	ranged	0	0	0	0

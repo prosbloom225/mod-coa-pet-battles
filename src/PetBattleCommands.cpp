@@ -1,7 +1,9 @@
 #include "Battle/PetBattles.h"
+#include "Boss/BossPets.h"
 #include "Chat.h"
 #include "Protocol/AddonMessage.h"
 #include "CommandScript.h"
+#include "DatabaseEnv.h"
 #include "Engine/Sim.h"
 #include "GameTime.h"
 #include "PetBattleDataStore.h"
@@ -85,6 +87,9 @@ namespace
                 { "wild", HandleWild, SEC_GAMEMASTER, Console::No },
                 { "follower", HandleFollower, SEC_GAMEMASTER, Console::No },
                 { "challenge", HandleChallenge, SEC_GAMEMASTER, Console::No },
+                { "boss", HandleBoss, SEC_GAMEMASTER, Console::No },
+                { "bosschallenge", HandleBossChallenge, SEC_GAMEMASTER, Console::No },
+                { "bossvictories", HandleBossVictories, SEC_GAMEMASTER, Console::No },
             };
             static ChatCommandTable commands =
             {
@@ -355,6 +360,55 @@ namespace
                 handler->SendErrorMessage("no wild pet near you", false);
                 return false;
             }
+            return true;
+        }
+
+        static bool HandleBoss(ChatHandler* handler)
+        {
+            Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+            if (!player)
+                return false;
+            std::vector<std::string> const lines = sBossPets->Describe(player);
+            handler->SendSysMessage("Boss pets here: " + std::to_string(lines.size()));
+            for (std::string const& line : lines)
+                handler->SendSysMessage(line);
+            return true;
+        }
+
+        static bool HandleBossChallenge(ChatHandler* handler)
+        {
+            Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+            if (!player)
+                return false;
+            if (!sBossPets->ChallengeNearest(player))
+            {
+                handler->SendErrorMessage("no boss pet here", false);
+                return false;
+            }
+            return true;
+        }
+
+        static bool HandleBossVictories(ChatHandler* handler)
+        {
+            Player* player = handler->getSelectedPlayerOrSelf();
+            if (!player || !player->GetSession())
+                return false;
+            uint32_t const account = player->GetSession()->GetAccountId();
+            uint32_t count = 0;
+            std::vector<std::string> lines;
+            if (QueryResult result = CharacterDatabase.Query("SELECT `boss_entry`, `wins` FROM `coa_pet_boss_victory` "
+                "WHERE `account` = {} ORDER BY `boss_entry`", account))
+            {
+                do
+                {
+                    Field* f = result->Fetch();
+                    lines.push_back(std::to_string(f[0].Get<uint32>()) + " wins " + std::to_string(f[1].Get<uint32>()));
+                    ++count;
+                } while (result->NextRow());
+            }
+            handler->SendSysMessage("Boss pet victories: " + std::to_string(count));
+            for (std::string const& line : lines)
+                handler->SendSysMessage(line);
             return true;
         }
 

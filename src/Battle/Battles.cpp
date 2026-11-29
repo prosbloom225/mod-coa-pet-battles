@@ -927,7 +927,9 @@ namespace CoAPetBattles::Battle
 
     Engine::Pet BuildEnemy(Engine::Catalog const& catalog, EnemySpec const& enemy, Engine::Rng& rng)
     {
-        Engine::Pet pet = Engine::NewPet(catalog, enemy.species, enemy.level, std::nullopt, rng, enemy.quality,
+        std::optional<std::array<int32_t, 3>> const picks = enemy.boss
+            ? std::optional<std::array<int32_t, 3>>(std::array<int32_t, 3> { 1, 1, 1 }) : std::nullopt;
+        Engine::Pet pet = Engine::NewPet(catalog, enemy.species, enemy.level, picks, rng, enemy.quality,
             std::nullopt, enemy.breed);
         if (enemy.display)
             pet.display = enemy.display;

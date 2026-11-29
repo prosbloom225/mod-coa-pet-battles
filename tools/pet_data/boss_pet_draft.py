@@ -9,6 +9,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE))
 
+import fixture_format
 import sql_reader
 import sql_writer
 
@@ -239,7 +240,7 @@ def rows_sql(table, columns, rows):
     return f'INSERT INTO `{table}` ({names}) VALUES\n{body};\n'
 
 
-def write_sql(boss_draft, data, ability_base, explicit_standin=None, template_columns=None):
+def boss_tables(boss_draft, data, ability_base, explicit_standin=None):
     boss = boss_draft['boss']
     entry = boss['entry']
     kit = ability_base
@@ -295,13 +296,51 @@ def write_sql(boss_draft, data, ability_base, explicit_standin=None, template_co
                                                      'health_multiplier', 'damage_multiplier', 'comment'],
          [[entry, entry, boss['map'], boss.get('encounter'), BOSS_LEVEL, None, None, boss['name']]]),
     ]
+    return tables
+
+
+def write_sql(boss_draft, data, ability_base, explicit_standin=None, template_columns=None):
+    boss = boss_draft['boss']
+    entry = boss['entry']
     parts = [f'-- Boss pet: {boss["name"]} ({entry}), drafted by boss_pet_draft.py\n']
-    for table, where, columns, rows in tables:
+    for table, where, columns, rows in boss_tables(boss_draft, data, ability_base, explicit_standin):
         parts.append(f'DELETE FROM `{table}` WHERE {where};\n')
         parts.append(rows_sql(table, columns, rows))
     if template_columns:
         parts.append(stand_in_sql(entry, explicit_standin or sql_writer.STAND_IN_BASE + entry, template_columns))
     return ''.join(parts)
+
+
+def referenced_auras(effect_rows, data, known_abilities):
+    effects = {}
+    for row in data.get('coa_pet_ability_effect', []):
+        effects.setdefault(row[0], []).append(row)
+    found, pending = [], [row[4] for row in effect_rows if row[4]]
+    while pending:
+        aura = pending.pop()
+        if aura in found or aura in known_abilities:
+            continue
+        found.append(aura)
+        pending.extend(row[4] for row in effects.get(aura, []) if row[4])
+    return sorted(found)
+
+
+def fixture_lines(boss_draft, data, ability_base, known_abilities):
+    skipped = {'coa_pet_boss', 'coa_pet_standin'}
+    rows_by_table = {}
+    for table, _, _, rows in boss_tables(boss_draft, data, ability_base):
+        if table not in skipped:
+            rows_by_table.setdefault(table, []).extend(rows)
+    auras = referenced_auras(rows_by_table.get('coa_pet_ability_effect', []), data, known_abilities)
+    for table, column in (('coa_pet_ability', 0), ('coa_pet_ability_turn', 0), ('coa_pet_ability_effect', 0),
+                          ('coa_pet_aura_state', 0)):
+        rows_by_table.setdefault(table, []).extend(row for row in data.get(table, []) if row[column] in auras)
+    lines = []
+    for table in ('coa_pet_species', 'coa_pet_kit', 'coa_pet_kit_ability', 'coa_pet_ability', 'coa_pet_ability_turn',
+                  'coa_pet_ability_effect', 'coa_pet_aura_state', 'coa_pet_presentation'):
+        for row in rows_by_table.get(table, []):
+            lines.append('\t'.join([table] + [fixture_format.encode_field(str(value)) for value in row]))
+    return lines
 
 
 def stand_in_sql(entry, stand_in, template_columns):
@@ -453,6 +492,10 @@ def main(arguments=None):
     make.add_argument('--defaults-file')
     make.add_argument('--database', default='acore_world')
     make.add_argument('--out', required=True)
+    fixture = sub.add_parser('fixture')
+    fixture.add_argument('--draft', required=True)
+    fixture.add_argument('--ability-base', type=int, required=True)
+    fixture.add_argument('--out', required=True)
     sql = sub.add_parser('sql')
     sql.add_argument('--draft', required=True)
     sql.add_argument('--ability-base', type=int, required=True)
@@ -470,6 +513,13 @@ def main(arguments=None):
         Path(args.out).write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
         return 0
     boss_draft = json.loads(Path(args.draft).read_text(encoding='utf-8'))
+    if args.command == 'fixture':
+        fixture_path = HERE.parents[1] / 'tests/fixtures/pet_data.txt'
+        known = {int(line.split('\t')[1]) for line in fixture_path.read_text(encoding='utf-8').splitlines()
+                 if line.startswith('coa_pet_ability\t')}
+        lines = fixture_lines(boss_draft, pet_data_tables(), args.ability_base, known)
+        Path(args.out).write_text('\n'.join(lines) + '\n', encoding='utf-8')
+        return 0
     if not boss_draft.get('family') or len(boss_draft.get('picks', [])) == 0:
         parser.error('the draft needs a family and picks before SQL is written')
     template = ROOT / 'data/sql/base/db_world/creature_template.sql'

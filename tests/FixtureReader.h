@@ -67,6 +67,7 @@ namespace CoAPetBattles::Fixtures
     std::string DecodeField(std::string const& text);
     std::vector<std::string> SplitLine(std::string const& line);
     DataSet LoadData();
+    void AddFixture(DataSet& data, std::string const& name);
     std::vector<TraceBattle> LoadTraces();
 }
 

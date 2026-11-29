@@ -181,6 +181,25 @@ TEST(CoAPetBattlesBoss, BossHealthScaled)
     EXPECT_DOUBLE_EQ(doubled.hp, doubled.max);
 }
 
+TEST(CoAPetBattlesBoss, BossUsesFirstOptions)
+{
+    BossArena arena;
+    for (uint32_t seed = 1; seed <= 20; ++seed)
+    {
+        Engine::SeededRng first(seed);
+        Engine::SeededRng second(seed);
+        Engine::Pet const boss = BuildEnemy(*BossCatalog(), arena.Boss(), first);
+        Engine::Pet const expected = Engine::NewPet(*BossCatalog(), arena.world.enemy, 25,
+            std::array<int32_t, 3> { 1, 1, 1 }, second, 4, std::nullopt, 0);
+        for (int32_t slot = 1; slot <= 3; ++slot)
+        {
+            ASSERT_EQ(boss.Ability(slot) != nullptr, expected.Ability(slot) != nullptr);
+            if (boss.Ability(slot))
+                EXPECT_EQ(boss.Ability(slot)->id, expected.Ability(slot)->id) << "seed " << seed << " slot " << slot;
+        }
+    }
+}
+
 TEST(CoAPetBattlesBoss, BossDamageScaleCarried)
 {
     BossArena arena;

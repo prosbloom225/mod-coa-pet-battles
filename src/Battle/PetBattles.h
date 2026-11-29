@@ -24,6 +24,7 @@ namespace CoAPetBattles::Battle
         void Message(Player* player, std::string const& module, std::string const& action, std::string const& payload);
         bool Challenge(Player* player, std::string const& enemies);
         bool StartWild(Player* player, std::vector<EnemySpec> enemies);
+        bool StartBoss(Player* player, BossDef const& boss);
         void Login(Player* player);
         void Logout(Player* player);
         Follow::Registry& Followers();

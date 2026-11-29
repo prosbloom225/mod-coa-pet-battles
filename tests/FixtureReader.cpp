@@ -132,6 +132,12 @@ namespace CoAPetBattles::Fixtures
         return data;
     }
 
+    void AddFixture(DataSet& data, std::string const& name)
+    {
+        for (std::string const& line : ReadLines(name))
+            AddRow(data, SplitLine(line));
+    }
+
     std::vector<TraceBattle> LoadTraces()
     {
         std::vector<TraceBattle> battles;
