@@ -31,14 +31,15 @@ namespace CoAPetBattles::Boss
 
         std::optional<SpawnPoint> HomeOf(uint32_t entry, Map* map)
         {
-            for (auto const& reference : map->GetPlayers())
-                if (Player* player = reference.GetSource())
-                    if (Creature* boss = player->FindNearestCreature(entry, SearchRange, false))
-                    {
-                        Position const& home = boss->GetHomePosition();
-                        return SpawnPoint { home.GetPositionX(), home.GetPositionY(), home.GetPositionZ(),
-                            home.GetOrientation() };
-                    }
+            for (bool const alive : { false, true })
+                for (auto const& reference : map->GetPlayers())
+                    if (Player* player = reference.GetSource())
+                        if (Creature* boss = player->FindNearestCreature(entry, SearchRange, alive))
+                        {
+                            Position const& home = boss->GetHomePosition();
+                            return SpawnPoint { home.GetPositionX(), home.GetPositionY(), home.GetPositionZ(),
+                                home.GetOrientation() };
+                        }
             return std::nullopt;
         }
 
