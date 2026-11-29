@@ -17,6 +17,8 @@ namespace
     constexpr uint32_t StormAura = 900020;
     constexpr uint32_t MarkerAura = 900030;
     constexpr uint32_t DoubleLock = 900031;
+    constexpr uint32_t Burner = 900040;
+    constexpr uint32_t BurnTick = 900041;
 
     class ConstantRng : public Rng
     {
@@ -65,6 +67,9 @@ namespace
             AddAbility(d, DodgeAura, "Dodge", 7, {});
             AddAbility(d, StormAura, "Storm", 7, {});
             AddAbility(d, MarkerAura, "Marker", 7, {});
+            AddAbility(d, BurnTick, "Burning", 6, { { Effect(24, { 10, 100, 0, 0, 0, 0 }) } });
+            AddAbility(d, Burner, "Burner", 6, { { Effect(24, { 20, 100, 0, 0, 0, 0 }),
+                Effect(54, { 1, 100, 4, 0, 0, 0 }, BurnTick) } });
             AddAbility(d, DoubleLock, "Double Lock", 7, { { Effect(129, { 3, 0, 0, 0, 0, 0 }),
                 Effect(129, { 5, 0, 0, 0, 0, 0 }) } });
             d.auraStates.push_back({ StunAura, "Mechanic_IsStunned", 1 });
@@ -477,4 +482,38 @@ TEST(CoAPetBattlesMechanics, DamageScaleMultipliesDealtDamage)
     strong.damageScale = 2;
     Battle scaled(MechanicCatalog(), { strong }, { Stunned(MakePet(Strike, "Critter")) }, scaledRng);
     EXPECT_EQ(First(Round(scaled, "A1", "A1").events, "dmg")->Number("dmg"), 2 * normal);
+}
+
+TEST(CoAPetBattlesMechanics, CanonicalIgnoresTheLogChannel)
+{
+    Event plain;
+    plain.kind = "dmg";
+    plain.fields["dmg"] = 5.0;
+    Event logged = plain;
+    logged.log["vis"] = 99.0;
+    EXPECT_EQ(logged.Canonical(), plain.Canonical());
+    EXPECT_EQ(logged.log.count("vis"), 1u);
+}
+
+TEST(CoAPetBattlesMechanics, DotTicksNameTheirAuraVisual)
+{
+    constexpr double BurnerVisual = 4242;
+    ConstantRng rng(100);
+    Pet burner = MakePet(Strike, "Elemental");
+    burner.abil[0] = AbilityOf(Burner);
+    burner.abil[0]->vis = BurnerVisual;
+    Battle battle(MechanicCatalog(), { burner }, { MakePet(Strike, "Critter", 100000) }, rng);
+    std::optional<Event> tick;
+    for (int round = 0; round < 3 && !tick; ++round)
+    {
+        RoundResult const result = Round(battle, "A1", "A1");
+        for (Event const& event : result.events)
+            if (!tick && event.kind == "dot" && event.Text("side") == "E")
+                tick = event;
+    }
+    ASSERT_TRUE(tick.has_value());
+    ASSERT_EQ(tick->log.count("vis"), 1u);
+    EXPECT_EQ(std::get<double>(tick->log.at("vis")), BurnerVisual);
+    EXPECT_EQ(std::get<double>(tick->log.at("sside")), 0.0);
+    EXPECT_EQ(std::get<double>(tick->log.at("sidx")), 1.0);
 }

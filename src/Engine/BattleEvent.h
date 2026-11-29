@@ -13,6 +13,7 @@ namespace CoAPetBattles::Engine
     {
         std::string kind;
         std::map<std::string, Value> fields;
+        std::map<std::string, Value> log;
 
         std::string Canonical() const;
         bool Has(std::string const& key) const { return fields.count(key) != 0; }

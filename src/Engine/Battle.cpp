@@ -286,6 +286,7 @@ namespace CoAPetBattles::Engine
             if (!aura.fam && source)
                 aura.fam = source->useFam ? *source->useFam : source->family;
             aura.src = source;
+            aura.vis = battle.actingVis;
             if (Has(states, "Special_BlockedAttackCount"))
                 aura.charges = states.at("Special_BlockedAttackCount");
             pet.auras.push_back(aura);

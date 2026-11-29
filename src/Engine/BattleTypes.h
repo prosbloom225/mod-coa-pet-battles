@@ -50,6 +50,7 @@ namespace CoAPetBattles::Engine
         std::optional<double> charges;
         double ticks = 0;
         std::optional<double> hot;
+        std::optional<double> vis;
     };
 
     class AuraTable

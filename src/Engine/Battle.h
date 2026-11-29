@@ -62,6 +62,7 @@ namespace CoAPetBattles::Engine
         std::optional<Weather> weather;
         std::optional<Wall> wall;
         std::array<std::optional<Bomb>, 2> bomb;
+        std::optional<double> actingVis;
         std::optional<Meteor> meteor;
         std::array<bool, 2> acted { false, false };
         std::vector<int32_t> captured;

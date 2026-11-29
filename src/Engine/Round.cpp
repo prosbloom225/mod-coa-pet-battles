@@ -1394,6 +1394,7 @@ namespace CoAPetBattles::Engine
             ev.push_back(act);
             Context X { b, ev, s, idx, o, pet, tgt, ab, turn, turnNo, slot, actedFirst, actedSecond, missStun, hits,
                 tgt.hp };
+            b.actingVis = ab.vis;
             RunEffects(X, turn.fx);
             for (Turn const& pt : ab.procs)
                 for (Fx const& f : pt.fx)
@@ -1412,6 +1413,7 @@ namespace CoAPetBattles::Engine
                 for (Turn const& pt : ab.procs)
                     if (pt.event == 2)
                         RunEffects(X, pt.fx);
+            b.actingVis.reset();
             if (!X.weatherSeen)
                 for (Fx const& f : turn.fx)
                     if (f.prop == 80)
@@ -1437,6 +1439,8 @@ namespace CoAPetBattles::Engine
             double dmg = 0;
             double stacks = 0;
             double heal = 0;
+            std::optional<double> tickVis;
+            Pet const* tickSrc = nullptr;
             auto table = p.auras.Share();
             for (size_t ai = 0; ai < table->size(); ++ai)
             {
@@ -1578,6 +1582,11 @@ namespace CoAPetBattles::Engine
                     else if ((f.prop == 54 || f.prop == 178 || f.prop == 52) && f.aura != 0)
                         ApplyAura(b, ev, s, idx, f.aura, std::max(1.0, f.p[2]), false, std::nullopt, a.src);
                 }
+                if (auraDmg > 0 && !tickVis && a.vis)
+                {
+                    tickVis = a.vis;
+                    tickSrc = a.src;
+                }
                 if (leechPct && auraDmg > 0 && a.src && a.src != &p)
                     for (Side sd : { Side::P, Side::E })
                     {
@@ -1602,6 +1611,20 @@ namespace CoAPetBattles::Engine
                 SetNumber(e, "stacks", stacks);
                 SetNumber(e, "hp", p.hp);
                 SetNumber(e, "max", p.max);
+                if (tickVis)
+                {
+                    e.log["vis"] = *tickVis;
+                    for (Side sd : { Side::P, Side::E })
+                    {
+                        std::vector<Pet> const& team = b.Team(sd);
+                        for (size_t i2 = 0; i2 < team.size(); ++i2)
+                            if (&team[i2] == tickSrc)
+                            {
+                                e.log["sside"] = static_cast<double>(sd == Side::P ? 0 : 1);
+                                e.log["sidx"] = static_cast<double>(i2 + 1);
+                            }
+                    }
+                }
                 ev.push_back(e);
                 if (p.hp <= 0)
                 {
