@@ -7,6 +7,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <vector>
 
 namespace CoAPetBattles::Follow
 {
@@ -40,6 +41,8 @@ namespace CoAPetBattles::Follow
         uint32_t Follower(uint64_t character) const;
         bool Out(uint64_t character) const;
         bool IsFollower(uint64_t handle) const;
+        std::optional<uint64_t> Handle(uint64_t character) const;
+        std::vector<uint64_t> Owners() const;
         void Tick();
 
     private:

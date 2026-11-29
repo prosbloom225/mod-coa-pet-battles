@@ -116,6 +116,22 @@ namespace CoAPetBattles::Follow
         return false;
     }
 
+    std::optional<uint64_t> Registry::Handle(uint64_t character) const
+    {
+        auto const found = _followers.find(character);
+        if (found == _followers.end() || !found->second.handle || _suppressed.count(character))
+            return std::nullopt;
+        return found->second.handle;
+    }
+
+    std::vector<uint64_t> Registry::Owners() const
+    {
+        std::vector<uint64_t> owners;
+        for (auto const& [character, entry] : _followers)
+            owners.push_back(character);
+        return owners;
+    }
+
     void Registry::Periodic()
     {
         Tick();
