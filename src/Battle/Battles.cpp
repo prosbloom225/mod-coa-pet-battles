@@ -64,12 +64,10 @@ namespace CoAPetBattles::Battle
     class Session : public std::enable_shared_from_this<Session>
     {
     public:
-        Session(Battles& battles, uint64_t character, std::vector<Engine::Pet> mine, std::vector<Engine::Pet> theirs,
-            double enemyLevel)
+        Session(Battles& battles, uint64_t character, std::vector<Engine::Pet> mine, std::vector<Engine::Pet> theirs)
             : _battles(battles), _world(battles.GetWorld()), _catalogHold(battles.GetCatalog()),
-              _catalog(*_catalogHold),
-              _character(character), _eng(*_catalogHold, std::move(mine), std::move(theirs), battles.GetRng()),
-              _enemyLevel(enemyLevel)
+              _catalog(*_catalogHold), _character(character),
+              _eng(*_catalogHold, std::move(mine), std::move(theirs), battles.GetRng())
         {
         }
 
@@ -379,6 +377,7 @@ namespace CoAPetBattles::Battle
         void Capture(int32_t index)
         {
             Engine::Pet const& pet = _eng.At(Side::E, index);
+            _enemyDefeated[index] = true;
             Store::Journal* journal = _world.JournalOf(_character);
             if (!journal)
                 return;
@@ -466,6 +465,7 @@ namespace CoAPetBattles::Battle
             else if (kind == "trap")
             {
                 int32_t const enemy = static_cast<int32_t>(e.Number("idx"));
+                _enemyDefeated[static_cast<size_t>(enemy)] = true;
                 Send("msg", _eng.At(Side::E, enemy).name + " is being captured...");
                 bool const crate = Present(Side::E);
                 if (crate)
@@ -560,6 +560,8 @@ namespace CoAPetBattles::Battle
             {
                 Side const side = SideOf(e, "side");
                 std::string const payload = e.Text("side") + "," + N(e.Number("idx"));
+                if (side == Side::E)
+                    _enemyDefeated[static_cast<size_t>(e.Number("idx"))] = true;
                 Show(CueKind::Emote, side, Death);
                 Back(Engine::Other(side));
                 std::shared_ptr<Session> self = shared_from_this();
@@ -638,8 +640,8 @@ namespace CoAPetBattles::Battle
                     self->Despawn(Side::P, true);
                 self->Despawn(Side::E, true);
                 bool leveled = false;
-                if (win && self->_world.Online(self->_character) && self->_eng.captured.empty())
-                    leveled = self->GrantExperience();
+                if (win && self->_world.Online(self->_character))
+                    self->GrantExperience(leveled);
                 if (leveled)
                     self->Show(CueKind::Effect, Side::P, LevelUpEffect);
                 self->Direct("pbt", "done", "");
@@ -651,36 +653,54 @@ namespace CoAPetBattles::Battle
             });
         }
 
-        bool GrantExperience()
+        void GrantExperience(bool& leveled)
         {
             Store::Journal* journal = _world.JournalOf(_character);
             if (!journal)
-                return false;
-            bool leveled = false;
+                return;
             uint32_t const now = _world.UnixNow();
-            uint8_t const maxLevel = _catalog.Config().maxLevel;
+            uint32_t const maxLevel = _catalog.Config().maxLevel;
             std::vector<Engine::Pet> const& team = _eng.Team(Side::P);
+            std::vector<size_t> participants;
             for (size_t i = 0; i < team.size(); ++i)
+                if (_acted[i + 1])
+                    participants.push_back(i);
+            if (participants.empty())
+                return;
+
+            uint32_t encounterXp = 0;
+            for (size_t enemy = 0; enemy < _eng.Team(Side::E).size(); ++enemy)
+                if (_enemyDefeated[enemy + 1])
+                    for (size_t participant : participants)
+                        if (Store::OwnedPet const* pet = journal->Pet(team[participant].ownedPetId))
+                            encounterXp += Store::XpReward(_catalog, pet->level,
+                                static_cast<uint8_t>(_eng.Team(Side::E)[enemy].level));
+            uint32_t const share = encounterXp / static_cast<uint32_t>(participants.size());
+            uint32_t remainder = encounterXp % static_cast<uint32_t>(participants.size());
+
+            for (size_t participant : participants)
             {
-                if (!_acted[i + 1])
+                Engine::Pet const& battlePet = team[participant];
+                Store::OwnedPet const* before = journal->Pet(battlePet.ownedPetId);
+                if (!before)
                     continue;
-                Store::OwnedPet const* before = journal->Pet(team[i].ownedPetId);
-                bool const below = before && before->level < maxLevel;
-                std::optional<Store::XpGain> const gain =
-                    journal->GrantXp(team[i].ownedPetId, static_cast<uint8_t>(_enemyLevel), now);
+                bool const below = before->level < maxLevel;
+                uint32_t const petXp = share + (remainder ? 1 : 0);
+                if (remainder)
+                    --remainder;
+                std::optional<Store::XpGain> const gain = journal->GrantXpAmount(battlePet.ownedPetId, petXp, now);
                 if (!gain)
                     continue;
                 if (below)
                 {
                     _world.Flush(*journal);
-                    _battles.SendJournalPet(_character, *journal, *journal->Pet(team[i].ownedPetId), now);
+                    _battles.SendJournalPet(_character, *journal, *journal->Pet(battlePet.ownedPetId), now);
                 }
-                Direct("pbt", "xp", team[i].name + "," + std::to_string(gain->gained) + "," +
+                Direct("pbt", "xp", battlePet.name + "," + std::to_string(petXp) + "," +
                     std::to_string(gain->level) + "," + std::to_string(gain->levelsGained));
                 if (gain->levelsGained > 0)
                     leveled = true;
             }
-            return leveled;
         }
 
         std::optional<std::string> Legal(std::string const& command) const
@@ -777,7 +797,6 @@ namespace CoAPetBattles::Battle
         Engine::Catalog const& _catalog;
         uint64_t _character;
         Engine::Battle _eng;
-        double _enemyLevel;
         uint32_t _boss = 0;
         bool _over = false;
         bool _waiting = false;
@@ -787,6 +806,7 @@ namespace CoAPetBattles::Battle
         std::array<uint64_t, 2> _spawnOrder { 0, 0 };
         uint64_t _spawns = 0;
         std::array<bool, 8> _acted {};
+        std::array<bool, 8> _enemyDefeated {};
         std::optional<double> _vis;
         bool _ranged = false;
         std::array<bool, 2> _lunged { false, false };
@@ -979,12 +999,11 @@ namespace CoAPetBattles::Battle
         double sum = 0;
         for (Engine::Pet const& pet : mine)
             sum += pet.level;
-        double level = std::max(1.0, std::floor(sum / static_cast<double>(mine.size()) + 0.5));
+        double const level = std::max(1.0, std::floor(sum / static_cast<double>(mine.size()) + 0.5));
         std::vector<Engine::Pet> theirs;
         uint32_t boss = 0;
         if (enemies)
         {
-            level = enemies->front().level;
             for (EnemySpec const& enemy : *enemies)
             {
                 theirs.push_back(BuildEnemy(*_catalog, enemy, _rng));
@@ -1002,7 +1021,7 @@ namespace CoAPetBattles::Battle
                 theirs.push_back(Engine::NewPet(*_catalog, species, level, std::nullopt, _rng, quality, std::nullopt));
             }
         }
-        auto session = std::make_shared<Session>(*this, character, std::move(mine), std::move(theirs), level);
+        auto session = std::make_shared<Session>(*this, character, std::move(mine), std::move(theirs));
         session->SetBoss(boss);
         for (Side side : { Side::P, Side::E })
             for (Engine::Pet& pet : session->Eng().Team(side))
