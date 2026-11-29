@@ -668,6 +668,23 @@ namespace CoAPetBattles::Battle
             if (participants.empty())
                 return;
 
+            if (_battles.GetXpRule() == XpRule::Upstream)
+            {
+                if (!_eng.captured.empty())
+                    return;
+                uint8_t const enemyLevel = static_cast<uint8_t>(_eng.Team(Side::E).front().level);
+                for (size_t participant : participants)
+                {
+                    Engine::Pet const& battlePet = team[participant];
+                    Store::OwnedPet const* before = journal->Pet(battlePet.ownedPetId);
+                    bool const below = before && before->level < maxLevel;
+                    std::optional<Store::XpGain> const gain = journal->GrantXp(battlePet.ownedPetId, enemyLevel, now);
+                    if (gain)
+                        Awarded(*journal, battlePet, *gain, gain->gained, below, now, leveled);
+                }
+                return;
+            }
+
             uint32_t encounterXp = 0;
             for (size_t enemy = 0; enemy < _eng.Team(Side::E).size(); ++enemy)
                 if (_enemyDefeated[enemy + 1])
@@ -689,18 +706,23 @@ namespace CoAPetBattles::Battle
                 if (remainder)
                     --remainder;
                 std::optional<Store::XpGain> const gain = journal->GrantXpAmount(battlePet.ownedPetId, petXp, now);
-                if (!gain)
-                    continue;
-                if (below)
-                {
-                    _world.Flush(*journal);
-                    _battles.SendJournalPet(_character, *journal, *journal->Pet(battlePet.ownedPetId), now);
-                }
-                Direct("pbt", "xp", battlePet.name + "," + std::to_string(petXp) + "," +
-                    std::to_string(gain->level) + "," + std::to_string(gain->levelsGained));
-                if (gain->levelsGained > 0)
-                    leveled = true;
+                if (gain)
+                    Awarded(*journal, battlePet, *gain, petXp, below, now, leveled);
             }
+        }
+
+        void Awarded(Store::Journal& journal, Engine::Pet const& battlePet, Store::XpGain const& gain, uint32_t shown,
+            bool below, uint32_t now, bool& leveled)
+        {
+            if (below)
+            {
+                _world.Flush(journal);
+                _battles.SendJournalPet(_character, journal, *journal.Pet(battlePet.ownedPetId), now);
+            }
+            Direct("pbt", "xp", battlePet.name + "," + std::to_string(shown) + "," + std::to_string(gain.level) + "," +
+                std::to_string(gain.levelsGained));
+            if (gain.levelsGained > 0)
+                leveled = true;
         }
 
         std::optional<std::string> Legal(std::string const& command) const

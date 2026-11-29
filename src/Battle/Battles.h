@@ -95,6 +95,12 @@ namespace CoAPetBattles::Battle
 
     class Session;
 
+    enum class XpRule
+    {
+        Encounter,
+        Upstream,
+    };
+
     class Battles
     {
     public:
@@ -119,6 +125,8 @@ namespace CoAPetBattles::Battle
         Engine::Rng& GetRng() { return _rng; }
         std::shared_ptr<Engine::Catalog const> GetCatalog() const { return _catalog; }
         PetScale const& GetScale() const { return _scale; }
+        XpRule GetXpRule() const { return _xpRule; }
+        void SetXpRule(XpRule rule) { _xpRule = rule; }
         bool UsesOwnedIds(uint64_t character) const { return _ownedIdClients.contains(character); }
         void SendJournalPet(uint64_t character, Store::Journal const& journal, Store::OwnedPet const& pet,
             uint32_t now);
@@ -137,6 +145,7 @@ namespace CoAPetBattles::Battle
         World& _world;
         Scheduler& _scheduler;
         Engine::Rng& _rng;
+        XpRule _xpRule = XpRule::Encounter;
         std::set<uint64_t> _ownedIdClients;
         std::map<uint64_t, std::shared_ptr<Session>> _sessions;
         std::multimap<uint64_t, std::weak_ptr<Session>> _lingering;

@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <map>
 #include <sstream>
+#include <stdexcept>
 
 using namespace CoAPetBattles;
 using namespace CoAPetBattles::Wild;
@@ -37,6 +38,40 @@ namespace
         char buffer[64];
         std::snprintf(buffer, sizeof(buffer), pattern, value);
         return buffer;
+    }
+
+    void AsOneOnOne(Situation& situation)
+    {
+        for (std::vector<std::string>& out : situation.expected)
+        {
+            std::string& text = out[2];
+            if (text.rfind("start ", 0) != 0)
+                continue;
+            std::vector<std::string> words;
+            for (size_t at = 0, end; at < text.size(); at = end + 1)
+            {
+                end = std::min(text.find(' ', at), text.size());
+                words.push_back(text.substr(at, end - at));
+            }
+            size_t const extras = words.size() > 3 ? words.size() - 3 : 0;
+            if (!extras)
+                continue;
+            text = words[0] + " " + words[1] + " " + words[2];
+            std::vector<Engine::RecordedRoll>& rolls = situation.rolls;
+            auto const quality = std::find_if(rolls.begin(), rolls.end(),
+                [](Engine::RecordedRoll const& r) { return !r.fraction && r.lo == 1 && r.hi == 100; });
+            if (std::distance(quality, rolls.end()) <= static_cast<std::ptrdiff_t>(2 * extras))
+                throw std::runtime_error(situation.name + ": no rolls for the upstream extra enemies");
+            auto const first = quality + 1;
+            for (size_t i = 0; i < extras; ++i)
+            {
+                Engine::RecordedRoll const& pick = *(first + static_cast<std::ptrdiff_t>(2 * i));
+                Engine::RecordedRoll const& rolled = *(first + static_cast<std::ptrdiff_t>(2 * i + 1));
+                if (pick.fraction || rolled.fraction || pick.lo != 1 || rolled.lo != 1 || rolled.hi != 100)
+                    throw std::runtime_error(situation.name + ": unexpected rolls for the upstream extra enemies");
+            }
+            rolls.erase(first, first + static_cast<std::ptrdiff_t>(2 * extras));
+        }
     }
 
     WildFixture const& Fixture()
@@ -94,6 +129,8 @@ namespace
                 else
                     f.situations.back().setup.push_back(v);
             }
+            for (Situation& situation : f.situations)
+                AsOneOnOne(situation);
             return f;
         }();
         return fixture;
@@ -460,12 +497,13 @@ TEST(CoAPetBattlesWild, HighLevelWildPetRemainsASingleOpponent)
     uint64_t const pet = world.lastSpawn;
     world.things[pet].x = 1;
     world.things[pet].y = 0;
+    world.produced.clear();
     registry.Select(1, pet, 1, 0, 0);
-    ASSERT_EQ(world.produced.size(), 1u);
-    EXPECT_NE(world.produced[0].find("start 1 16907:"), std::string::npos);
-    EXPECT_EQ(world.produced[0].find(" 19189:"), std::string::npos);
-    EXPECT_EQ(world.produced[0].find(" 16578:"), std::string::npos);
-    EXPECT_EQ(std::count(world.produced[0].begin(), world.produced[0].end(), ' '), 4);
+    auto const start = std::find_if(world.produced.begin(), world.produced.end(),
+        [](std::string const& line) { return line.find(" start 1 ") != std::string::npos; });
+    ASSERT_NE(start, world.produced.end());
+    EXPECT_EQ(start->rfind("5000 start 1 16907:", 0), 0u) << *start;
+    EXPECT_EQ(std::count(start->begin(), start->end(), ' '), 3) << *start;
 }
 
 TEST(CoAPetBattlesWild, ChallengeIsRefusedDuringABattle)

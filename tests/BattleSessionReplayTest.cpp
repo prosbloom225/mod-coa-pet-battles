@@ -446,6 +446,7 @@ namespace
             auto const found = WorldData().modelInfo.find(species);
             return found == WorldData().modelInfo.end() ? std::nullopt : std::optional(found->second);
         }, world, scheduler, rng);
+        battles.SetXpRule(XpRule::Upstream);
         scheduler.Every(5000, [&battles] { battles.Watchdog(); });
 
         std::vector<std::string> expected;
@@ -571,6 +572,7 @@ TEST(CoAPetBattlesSessions, EveryRecordedSessionReplays)
     size_t inputs = 0;
     size_t recorded = 0;
     std::string first;
+    std::string names;
     for (SessionFixture const& session : Sessions())
     {
         if (session.name == "capture_replaced" || session.name == "capture_released")
@@ -581,6 +583,7 @@ TEST(CoAPetBattlesSessions, EveryRecordedSessionReplays)
         if (!outcome.failure.empty())
         {
             ++failed;
+            names += " " + session.name;
             if (first.empty())
                 first = outcome.failure;
         }
@@ -588,7 +591,7 @@ TEST(CoAPetBattlesSessions, EveryRecordedSessionReplays)
     EXPECT_GT(Sessions().size(), 30u);
     EXPECT_GT(inputs, 0u);
     EXPECT_EQ(recorded + 2, Sessions().size());
-    EXPECT_EQ(failed, 0u) << failed << " of " << recorded << " sessions differ; first: " << first;
+    EXPECT_EQ(failed, 0u) << failed << " of " << recorded << " sessions differ:" << names << "\nfirst: " << first;
 }
 
 TEST(CoAPetBattlesSessions, DuplicateCapturesRetainBothOwnedPets)

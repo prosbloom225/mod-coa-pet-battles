@@ -1,6 +1,7 @@
 #include "Battle/Battles.h"
 #include "Engine/PetFactory.h"
 #include "FixtureReader.h"
+#include "Store/Journal.h"
 #include <gtest/gtest.h>
 #include <algorithm>
 
@@ -127,6 +128,29 @@ namespace
 
         void RunFor(uint64_t ms) { scheduler.RunUntil(scheduler.Now() + ms); }
 
+        std::vector<uint32_t> XpShown() const
+        {
+            std::vector<uint32_t> shown;
+            for (std::string const& line : world.sent)
+                if (line.rfind("pbt|xp|", 0) == 0)
+                {
+                    size_t const name = line.find(',');
+                    shown.push_back(static_cast<uint32_t>(std::stoul(line.substr(name + 1))));
+                }
+            return shown;
+        }
+
+        void WinAgainst(std::vector<EnemySpec> enemies)
+        {
+            ASSERT_TRUE(battles.Start(7, std::move(enemies)));
+            for (int round = 0; round < 20 && !world.SentStartingWith("pbt|end|"); ++round)
+            {
+                RunFor(4000);
+                battles.Message(7, "pbt", "cmd", "A1");
+            }
+            RunFor(10000);
+        }
+
         void WinAgainstAFeebleBoss()
         {
             ASSERT_TRUE(battles.Start(7, std::vector<EnemySpec> { Boss(0.0001) }));
@@ -223,6 +247,29 @@ TEST(CoAPetBattlesBoss, BossWinGrantsNormalXp)
     arena.WinAgainstAFeebleBoss();
     ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
     EXPECT_GT(arena.world.TeamXp(), before);
+}
+
+TEST(CoAPetBattlesBoss, EncounterXpAddsEveryDefeatedEnemy)
+{
+    BossArena arena;
+    EnemySpec feeble = arena.Boss(0.0001);
+    feeble.level = 10;
+    arena.WinAgainst({ feeble, feeble });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    uint32_t const perEnemy = Store::XpReward(*BossCatalog(), 10, 10);
+    ASSERT_GT(perEnemy, 0u);
+    EXPECT_EQ(arena.XpShown(), std::vector<uint32_t> { 2 * perEnemy });
+}
+
+TEST(CoAPetBattlesBoss, UpstreamXpPaysTheFirstEnemyLevelOnce)
+{
+    BossArena arena;
+    arena.battles.SetXpRule(XpRule::Upstream);
+    EnemySpec feeble = arena.Boss(0.0001);
+    feeble.level = 10;
+    arena.WinAgainst({ feeble, feeble });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    EXPECT_EQ(arena.XpShown(), std::vector<uint32_t> { Store::XpReward(*BossCatalog(), 10, 10) });
 }
 
 TEST(CoAPetBattlesBoss, BossLossRecordsNothing)
