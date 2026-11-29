@@ -66,3 +66,8 @@ CoAPetBattles.Wild.Wander = 3
 CoAPetBattles.Boss.Enable = 1
 CoAPetBattles.Boss.HealthMultiplier = 1
 CoAPetBattles.Boss.DamageMultiplier = 1
+
+# Combat log: battle hits, damage-over-time ticks, heals, dodges and misses, and deaths appear in the battling
+# player's combat log, with the stand-ins as source and target and each ability's visual spell as the spell.
+# 0 turns it off.
+CoAPetBattles.CombatLog.Enable = 1

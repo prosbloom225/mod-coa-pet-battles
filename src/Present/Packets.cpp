@@ -1,10 +1,13 @@
 #include "Packets.h"
+#include "Battle/Battles.h"
 #include "CreatureData.h"
 #include "GameTime.h"
 #include "Opcodes.h"
 #include "Player.h"
 #include "SpellAuraDefines.h"
 #include "SpellDefines.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "Unit.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
@@ -104,5 +107,84 @@ namespace CoAPetBattles::Present
         data << uint8(creature.RacialLeader);
         data << uint32(creature.movementId);
         player->GetSession()->SendPacket(&data);
+    }
+
+    void SendCombatLog(Player* player, Unit* source, Unit* target, Battle::CombatLogEntry const& entry)
+    {
+        SpellInfo const* spell = entry.spell ? sSpellMgr->GetSpellInfo(entry.spell) : nullptr;
+        uint32 const school = spell ? spell->GetSchoolMask() : uint32(SPELL_SCHOOL_MASK_NORMAL);
+        switch (entry.kind)
+        {
+            case Battle::LogKind::Damage:
+            {
+                WorldPacket data(SMSG_SPELLNONMELEEDAMAGELOG, 16 + 4 + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 4 + 4 + 1);
+                data << target->GetPackGUID();
+                data << source->GetPackGUID();
+                data << uint32(entry.spell);
+                data << uint32(entry.amount);
+                data << uint32(entry.overkill);
+                data << uint8(school);
+                data << uint32(0);
+                data << uint32(0);
+                data << uint8(0);
+                data << uint8(0);
+                data << uint32(0);
+                data << uint32(entry.crit ? SPELL_HIT_TYPE_CRIT : 0);
+                data << uint8(0);
+                player->SendDirectMessage(&data);
+                break;
+            }
+            case Battle::LogKind::Periodic:
+            {
+                WorldPacket data(SMSG_PERIODICAURALOG, 8 + 8 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 1);
+                data << target->GetPackGUID();
+                data << source->GetPackGUID();
+                data << uint32(entry.spell);
+                data << uint32(1);
+                data << uint32(SPELL_AURA_PERIODIC_DAMAGE);
+                data << uint32(entry.amount);
+                data << uint32(entry.overkill);
+                data << uint32(school);
+                data << uint32(0);
+                data << uint32(0);
+                data << uint8(0);
+                player->SendDirectMessage(&data);
+                break;
+            }
+            case Battle::LogKind::Heal:
+            {
+                WorldPacket data(SMSG_SPELLHEALLOG, 8 + 8 + 4 + 4 + 4 + 4 + 1 + 1);
+                data << target->GetPackGUID();
+                data << source->GetPackGUID();
+                data << uint32(entry.spell);
+                data << uint32(entry.amount);
+                data << uint32(0);
+                data << uint32(0);
+                data << uint8(entry.crit ? 1 : 0);
+                data << uint8(0);
+                player->SendDirectMessage(&data);
+                break;
+            }
+            case Battle::LogKind::Miss:
+            {
+                WorldPacket data(SMSG_SPELLLOGMISS, 4 + 8 + 1 + 4 + 8 + 1);
+                data << uint32(entry.spell);
+                data << source->GetGUID();
+                data << uint8(0);
+                data << uint32(1);
+                data << target->GetGUID();
+                data << uint8(entry.dodge ? SPELL_MISS_DODGE : SPELL_MISS_MISS);
+                player->SendDirectMessage(&data);
+                break;
+            }
+            case Battle::LogKind::Kill:
+            {
+                WorldPacket data(SMSG_PARTYKILLLOG, 8 + 8);
+                data << source->GetGUID();
+                data << target->GetGUID();
+                player->SendDirectMessage(&data);
+                break;
+            }
+        }
     }
 }

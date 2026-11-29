@@ -257,6 +257,7 @@ namespace CoAPetBattles
         _settings = settings;
         _wild = ReadWild();
         _boss = ReadBoss();
+        _combatLog = sConfigMgr->GetOption<bool>("CoAPetBattles.CombatLog.Enable", true);
         if (_loaded)
             _catalog = std::make_shared<Engine::Catalog const>(_data, _settings);
     }

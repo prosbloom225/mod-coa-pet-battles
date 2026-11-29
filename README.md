@@ -124,8 +124,12 @@ numbers are `CoAPetBattles.Wild.*` settings with upstream's values as defaults.
 - **Presentation**: battles show upstream's look through visual-only packets — the stand-ins face each other, lunge in
   for melee, play the ability's spell (cast, projectile, impact, sound) from `coa_pet_presentation`, flinch, die, hop,
   glow, and a crate drops over a captured pet. No spell is cast server-side, no aura is applied and factions never
-  change, so no CoA script, proc or combat log runs during a battle. Upstream casts real spells; that method stays a
-  possible later look.
+  change, so no CoA script or proc runs during a battle. Upstream casts real spells; that method stays a possible
+  later look.
+- **Combat log** (`CombatLog.Enable`): hits, damage-over-time ticks, heals, dodges and misses, and deaths reach the
+  battling player's combat log as real combat-log packets, sent to that player only, with the stand-ins as source and
+  target. The spell shown is the ability's visual spell, so an ability whose visual borrows another spell shows that
+  spell's name.
 - **Feeding** (`pbj|feed|<species>,<item>`): a food item (consumable, food subclass, food spell category 11) whose
   required level is at least the pet's heals it `FedPercent` every `FedStepSeconds` for `FedSeconds`, while its health
   is unchanged; kept in memory as upstream does.

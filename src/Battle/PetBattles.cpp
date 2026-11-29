@@ -385,6 +385,17 @@ namespace CoAPetBattles::Battle
         }
         void Suppress(uint64_t character, bool on) override { sPetBattles->Followers().Suppress(character, on); }
 
+        void Log(uint64_t character, CombatLogEntry const& entry) override
+        {
+            if (!sPetBattleData->CombatLog())
+                return;
+            Player* player = Find(character);
+            Creature* source = StandIn(entry.source);
+            Creature* target = StandIn(entry.target);
+            if (player && source && target)
+                Present::SendCombatLog(player, source, target, entry);
+        }
+
         void BossVictory(uint64_t character, uint32_t bossEntry) override
         {
             if (uint32_t const account = Account(character))
