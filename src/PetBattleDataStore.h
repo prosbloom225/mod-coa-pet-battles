@@ -20,6 +20,7 @@ namespace CoAPetBattles
         Settings const& Config() const { return _settings; }
         WildSettings const& Wild() const { return _wild; }
         BossSettings const& Boss() const { return _boss; }
+        AllySettings const& Ally() const { return _ally; }
         bool CombatLog() const { return _combatLog; }
         std::shared_ptr<Engine::Catalog const> Catalog() const { return _catalog; }
 
@@ -37,6 +38,7 @@ namespace CoAPetBattles
         Settings _settings;
         WildSettings _wild;
         BossSettings _boss;
+        AllySettings _ally;
         bool _combatLog = true;
         std::shared_ptr<Engine::Catalog const> _catalog;
     };

@@ -227,6 +227,35 @@ namespace CoAPetBattles
             boss.damageMultiplier = ReadMultiplier("CoAPetBattles.Boss.DamageMultiplier");
             return boss;
         }
+
+        double AllyDecimal(std::string const& name, double fallback)
+        {
+            return ReadDecimal("CoAPetBattles.Ally." + name, fallback);
+        }
+
+        AllySettings ReadAlly()
+        {
+            AllySettings ally;
+            ally.enabled = sConfigMgr->GetOption<bool>("CoAPetBattles.Ally.Enable", ally.enabled);
+            ally.minOwnerLevel = sConfigMgr->GetOption<uint8>("CoAPetBattles.Ally.MinOwnerLevel", ally.minOwnerLevel);
+            ally.roundSeconds = AllyDecimal("RoundSeconds", ally.roundSeconds);
+            ally.healBelowPercent = AllyDecimal("HealBelowPercent", ally.healBelowPercent);
+            ally.dpsAtAnchor = AllyDecimal("Dps", ally.dpsAtAnchor);
+            ally.healPointAtAnchor = AllyDecimal("HealPoint", ally.healPointAtAnchor);
+            ally.anchorItemLevel = AllyDecimal("AnchorItemLevel", ally.anchorItemLevel);
+            ally.growth = AllyDecimal("Growth", ally.growth);
+            ally.growthStep = AllyDecimal("GrowthStep", ally.growthStep);
+            if (ally.roundSeconds <= 0 || ally.growth <= 0 || ally.growthStep <= 0)
+            {
+                LOG_ERROR("server.loading", "CoAPetBattles.Ally.RoundSeconds, Growth and GrowthStep must be positive; "
+                    "using defaults");
+                AllySettings const defaults;
+                ally.roundSeconds = defaults.roundSeconds;
+                ally.growth = defaults.growth;
+                ally.growthStep = defaults.growthStep;
+            }
+            return ally;
+        }
     }
 
     PetBattleDataStore* PetBattleDataStore::instance()
@@ -257,6 +286,7 @@ namespace CoAPetBattles
         _settings = settings;
         _wild = ReadWild();
         _boss = ReadBoss();
+        _ally = ReadAlly();
         _combatLog = sConfigMgr->GetOption<bool>("CoAPetBattles.CombatLog.Enable", true);
         if (_loaded)
             _catalog = std::make_shared<Engine::Catalog const>(_data, _settings);

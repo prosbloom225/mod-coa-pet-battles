@@ -67,6 +67,21 @@ CoAPetBattles.Boss.Enable = 1
 CoAPetBattles.Boss.HealthMultiplier = 1
 CoAPetBattles.Boss.DamageMultiplier = 1
 
+# Allies: the summoned battle pet fights beside a level-60 owner, using its pet-battle damage and heal abilities on
+# the owner's engaged target once per round. Enemies cannot target it; its damage and healing count as the owner's.
+# Dps is a level-25 rare pet's damage per second at AnchorItemLevel; HealPoint is the health one heal point restores
+# there. Both grow by Growth for every GrowthStep item levels of the owner. The pet heals the owner instead of
+# attacking while the owner is below HealBelowPercent health. 0 for Enable turns allies off.
+CoAPetBattles.Ally.Enable = 1
+CoAPetBattles.Ally.MinOwnerLevel = 60
+CoAPetBattles.Ally.RoundSeconds = 2
+CoAPetBattles.Ally.HealBelowPercent = 80
+CoAPetBattles.Ally.Dps = 2500
+CoAPetBattles.Ally.HealPoint = 33.333333
+CoAPetBattles.Ally.AnchorItemLevel = 65
+CoAPetBattles.Ally.Growth = 1.2
+CoAPetBattles.Ally.GrowthStep = 7
+
 # Combat log: battle hits, damage-over-time ticks, heals, dodges and misses, and deaths appear in the battling
 # player's combat log, with the stand-ins as source and target and each ability's visual spell as the spell.
 # 0 turns it off.

@@ -252,6 +252,19 @@ namespace CoAPetBattles
         double damageMultiplier = 1.0;
     };
 
+    struct AllySettings
+    {
+        bool enabled = true;
+        uint8_t minOwnerLevel = 60;
+        double roundSeconds = 2.0;
+        double healBelowPercent = 80;
+        double dpsAtAnchor = 2500;
+        double healPointAtAnchor = 1000.0 / 30.0;
+        double anchorItemLevel = 65;
+        double growth = 1.2;
+        double growthStep = 7;
+    };
+
     uint32_t StandInEntry(DataSet const& data, uint32_t species);
     std::optional<double> ParseMultiplier(std::string const& text);
     double BossHealthMultiplier(BossDef const& boss, BossSettings const& settings);
