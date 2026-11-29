@@ -10,7 +10,26 @@ using namespace CoAPetBattles;
 
 namespace
 {
-    constexpr uint32_t Lucifron = 12118;
+    struct BalanceBoss
+    {
+        uint32_t entry;
+        char const* name;
+        char const* fixture;
+    };
+
+    std::vector<BalanceBoss> const MoltenCoreBosses = {
+        { 12118, "Lucifron", "boss_lucifron.txt" },
+        { 11982, "Magmadar", "boss_magmadar.txt" },
+        { 12259, "Gehennas", "boss_gehennas.txt" },
+        { 12057, "Garr", "boss_garr.txt" },
+        { 12264, "Shazzrah", "boss_shazzrah.txt" },
+        { 12056, "BaronGeddon", "boss_baron_geddon.txt" },
+        { 12098, "SulfuronHarbinger", "boss_sulfuron_harbinger.txt" },
+        { 11988, "Golemagg", "boss_golemagg.txt" },
+        { 12018, "MajordomoExecutus", "boss_majordomo_executus.txt" },
+        { 11502, "Ragnaros", "boss_ragnaros.txt" },
+    };
+
     constexpr uint32_t Trials = 200;
     constexpr int32_t RoundLimit = 100;
 
@@ -27,7 +46,8 @@ namespace
         static DataSet const data = []
         {
             DataSet loaded = Fixtures::LoadData();
-            Fixtures::AddFixture(loaded, "boss_lucifron.txt");
+            for (BalanceBoss const& boss : MoltenCoreBosses)
+                Fixtures::AddFixture(loaded, boss.fixture);
             return loaded;
         }();
         return data;
@@ -45,7 +65,7 @@ namespace
         for (uint32_t species : BalanceCatalog().SpeciesIds())
         {
             auto const found = BalanceData().species.find(species);
-            if (species != Lucifron && found != BalanceData().species.end() && found->second.wild)
+            if (found != BalanceData().species.end() && found->second.wild)
                 pool.push_back(species);
         }
         return pool;
@@ -60,7 +80,7 @@ namespace
         return "S1";
     }
 
-    Tally Play(size_t teamSize)
+    Tally Play(uint32_t bossEntry, size_t teamSize)
     {
         Engine::Catalog const& catalog = BalanceCatalog();
         std::vector<uint32_t> const pool = PlayerPool();
@@ -79,11 +99,11 @@ namespace
                 team.push_back(Engine::NewPet(catalog, species, 25, std::nullopt, rng, 4, std::nullopt));
             }
             Battle::EnemySpec boss;
-            boss.species = Lucifron;
+            boss.species = bossEntry;
             boss.level = 25;
             boss.quality = 4;
-            boss.breed = Engine::RollBreed(catalog, Lucifron, rng);
-            boss.boss = Lucifron;
+            boss.breed = Engine::RollBreed(catalog, bossEntry, rng);
+            boss.boss = bossEntry;
             Engine::Battle battle(catalog, std::move(team), { Battle::BuildEnemy(catalog, boss, rng) }, rng);
             std::string status;
             int32_t round = 0;
@@ -106,24 +126,35 @@ namespace
         return tally;
     }
 
-    void PrintTally(char const* label, Tally const& tally)
+    void PrintTally(BalanceBoss const& boss, char const* label, Tally const& tally)
     {
-        std::cout << "[Boss balance] Lucifron (level 25 rare, multipliers 1) vs " << label << ": player wins "
+        std::cout << "[Boss balance] " << boss.name << " (level 25 rare, multipliers 1) vs " << label << ": player wins "
                   << tally.playerWins << ", boss wins " << tally.bossWins << ", unfinished " << tally.unfinished
                   << " of " << Trials << ", average rounds " << double(tally.rounds) / Trials << std::endl;
     }
 }
 
-TEST(CoAPetBattlesBossBalance, LucifronAgainstRareTeamsOfThree)
+class CoAPetBattlesBossBalance : public testing::TestWithParam<BalanceBoss>
 {
-    Tally const tally = Play(3);
-    PrintTally("random level-25 rare teams of three", tally);
+};
+
+TEST_P(CoAPetBattlesBossBalance, AgainstRareTeamsOfThree)
+{
+    BalanceBoss const& boss = GetParam();
+    ASSERT_NE(BalanceCatalog().Species(boss.entry), nullptr);
+    Tally const tally = Play(boss.entry, 3);
+    PrintTally(boss, "random level-25 rare teams of three", tally);
     EXPECT_EQ(tally.playerWins + tally.bossWins + tally.unfinished, Trials);
 }
 
-TEST(CoAPetBattlesBossBalance, LucifronAgainstSingleRarePets)
+TEST_P(CoAPetBattlesBossBalance, AgainstSingleRarePets)
 {
-    Tally const tally = Play(1);
-    PrintTally("single random level-25 rare pets", tally);
+    BalanceBoss const& boss = GetParam();
+    ASSERT_NE(BalanceCatalog().Species(boss.entry), nullptr);
+    Tally const tally = Play(boss.entry, 1);
+    PrintTally(boss, "single random level-25 rare pets", tally);
     EXPECT_EQ(tally.playerWins + tally.bossWins + tally.unfinished, Trials);
 }
+
+INSTANTIATE_TEST_SUITE_P(MoltenCore, CoAPetBattlesBossBalance, testing::ValuesIn(MoltenCoreBosses),
+    [](testing::TestParamInfo<BalanceBoss> const& info) { return std::string(info.param.name); });

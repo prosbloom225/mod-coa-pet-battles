@@ -1,0 +1,36 @@
+coa_pet_species	12018	Majordomo Executus	5100080	0	0	0	0	1	Ability_Rogue_Ambush	0.0
+coa_pet_kit	5100080	Majordomo Executus	0	466	551	595
+coa_pet_kit_ability	5100080	0	1	5100081
+coa_pet_kit_ability	5100080	1	2	5100082
+coa_pet_kit_ability	5100080	2	4	5100083
+coa_pet_kit_ability	5100080	0	10	5100084
+coa_pet_kit_ability	5100080	1	15	5100085
+coa_pet_ability	5100081	Fierce Blow	7	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Smash the enemy, dealing [StandardDamage(1, 1)] [School()] damage.	0
+coa_pet_ability	5100082	Magic Reflection	0	3	The user is shielded, dealing 50% of the damage they take to their attacker for [duration(1, 2)] rounds.	0
+coa_pet_ability	5100083	Teleport	6	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage instantly. The enemy |cFFFF2020Burns|r for [StandardDamage(1,1,177)] additional [School()] damage per round for [duration(1,2)] |4round:rounds;.	0
+coa_pet_ability	5100084	Damage Shield	6	0	Deals [StandardDamage(1,1,317)] [School()] damage each time you take direct damage.  Lasts [duration(1,1)] |4round:rounds;.	0
+coa_pet_ability	5100085	Aegis of Ragnaros	0	8	A bubble surrounds you, blocking the next two attacks.	0
+coa_pet_ability	177	Immolate	6	0	Deals [StandardDamage(1,1)] Elemental damage every round.  |cFFFF2020Burning|r	0
+coa_pet_ability	317	Thorns	6	0	Deals [FormatDamage(SimpleDamage(1,1),nil,AURAENEMY)] [School()] damage each time you take direct damage.	0
+coa_pet_ability_turn	5100081	1	0	255
+coa_pet_ability_turn	5100082	1	0	255
+coa_pet_ability_turn	5100083	1	0	255
+coa_pet_ability_turn	5100084	1	0	255
+coa_pet_ability_turn	5100085	1	0	255
+coa_pet_ability_turn	177	1	0	255
+coa_pet_ability_turn	317	1	1	1
+coa_pet_ability_effect	5100081	1	1	222	0	22	100	60	0	0	0
+coa_pet_ability_effect	5100082	1	1	85	0	161	0	0	0	0	0
+coa_pet_ability_effect	5100082	1	2	26	1104	0	100	2	0	0	0
+coa_pet_ability_effect	5100083	1	1	24	0	12	100	0	0	0	0
+coa_pet_ability_effect	5100083	1	2	54	177	1	100	4	0	0	0
+coa_pet_ability_effect	5100084	1	1	26	317	0	100	5	0	0	0
+coa_pet_ability_effect	5100085	1	1	26	933	0	100	-1	0	0	0
+coa_pet_ability_effect	177	1	1	24	0	5	100	1	0	0	0
+coa_pet_ability_effect	317	1	1	179	0	5	100	0	0	0	0
+coa_pet_aura_state	177	Mechanic_IsBurning	1
+coa_pet_presentation	12018	0	1	1	5100081	Fierce Blow	Smash	Ability_Rogue_Ambush	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1, 1)] [School()] damage.	975011	0	melee	0	0	0	0
+coa_pet_presentation	12018	1	1	2	5100082	Magic Reflection	Reflective Shield	Spell_Frost_FrostShock	The user is shielded, dealing 50% of the damage they take to their attacker for [duration(1, 2)] rounds.	20619	1	ranged	0	0	0	0
+coa_pet_presentation	12018	2	1	4	5100083	Teleport	Immolate	Spell_Arcane_Blink	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage instantly. The enemy |cFFFF2020Burns|r for [StandardDamage(1,1,177)] additional [School()] damage per round for [duration(1,2)] |4round:rounds;.	20534	1	ranged	0	0	0	0
+coa_pet_presentation	12018	0	2	10	5100084	Damage Shield	Thorns	Spell_Shadow_AntiShadow	Deals [StandardDamage(1,1,317)] [School()] damage each time you take direct damage.  Lasts [duration(1,1)] |4round:rounds;.	21075	1	ranged	0	0	0	0
+coa_pet_presentation	12018	1	2	15	5100085	Aegis of Ragnaros	Bubble	Spell_Shadow_AntiShadow	A bubble surrounds you, blocking the next two attacks.	20620	1	ranged	0	0	0	0

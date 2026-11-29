@@ -105,7 +105,7 @@ def stat_modifiers(boss, peers):
     health = ratio(boss.health, [p.health for p in peers])
     damage = ratio(boss.damage, [p.damage for p in peers])
     speed = ratio(boss.speed, [p.speed for p in peers])
-    budget = STAT_BUDGET * boss.health / max(p.health for p in peers)
+    budget = STAT_BUDGET * min(1.0, boss.health / max(p.health for p in peers))
     total = health + damage + speed
     return round(budget * damage / total), round(budget * speed / total), round(budget * health / total)
 
@@ -267,6 +267,10 @@ def boss_tables(boss_draft, data, ability_base, explicit_standin=None):
         retail = shown[6] if shown else source[1]
         tooltip = shown[8] if shown else source[4]
         ranged, mode, pre, hop, deals, first = shown[10:16] if shown else (1, 'ranged', 0, 0, 0, 0)
+        for before, after in pick.get('tooltip_replace', []):
+            if before not in tooltip:
+                raise SystemExit(f'{pick["name"]}: tooltip has no {before!r}')
+            tooltip = tooltip.replace(before, after)
         ranged = pick.get('ranged', ranged)
         mode = pick.get('visual_mode', mode)
         presentation_rows.append([entry, pick['slot'], pick['option'], unlock, new_id, pick['name'], retail,

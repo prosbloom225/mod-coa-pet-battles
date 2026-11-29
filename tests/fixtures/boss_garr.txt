@@ -1,0 +1,22 @@
+coa_pet_species	12057	Garr	5100030	0	0	0	0	1	Ability_Rogue_Ambush	0.0
+coa_pet_kit	5100030	Garr	6	634	584	781
+coa_pet_kit_ability	5100030	0	1	5100031
+coa_pet_kit_ability	5100030	1	2	5100032
+coa_pet_kit_ability	5100030	2	4	5100033
+coa_pet_ability	5100031	Fierce Blow	7	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Smash the enemy, dealing [StandardDamage(1, 1)] [School()] damage.	0
+coa_pet_ability	5100032	Magma Shackles	6	4	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Conjure quicksand under the enemy pet, dealing [StandardDamage(1,1)] [School()] damage.   Sand slows the enemy's active pet by [abs(abilityStateMod(25,911))]% for [duration(1,2)] |4round:rounds;.	0
+coa_pet_ability	5100033	Frenzy	6	1	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Go into a frenzy, dealing [StandardDamage(1,1)] [School()] damage and increasing the damage you deal by [abs(abilityStateMod( STATE_Mod_DamageDealtPercent, 739 ))]% for [duration(1,2)] |4round:rounds.	0
+coa_pet_ability	739	Frenzy	-1	0	Damage dealt increased by [abs(abilityStateMod( STATE_Mod_DamageDealtPercent, 739 ))]%.	0
+coa_pet_ability_turn	5100031	1	0	255
+coa_pet_ability_turn	5100032	1	0	255
+coa_pet_ability_turn	5100033	1	0	255
+coa_pet_ability_turn	739	1	0	255
+coa_pet_ability_effect	5100031	1	1	222	0	22	100	60	0	0	0
+coa_pet_ability_effect	5100032	1	1	24	0	30	100	0	0	0	0
+coa_pet_ability_effect	5100032	1	2	50	911	1	100	2	0	0	0
+coa_pet_ability_effect	5100033	1	1	24	0	15	100	0	0	0	0
+coa_pet_ability_effect	5100033	1	2	26	739	0	100	3	0	0	0
+coa_pet_aura_state	739	Mod_DamageDealtPercent	25
+coa_pet_presentation	12057	0	1	1	5100031	Fierce Blow	Smash	Ability_Rogue_Ambush	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1, 1)] [School()] damage.	975011	0	melee	0	0	0	0
+coa_pet_presentation	12057	1	1	2	5100032	Magma Shackles	Quicksand	Spell_Nature_EarthBind	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1,1)] [School()] damage.   Magma shackles slow the enemy's active pet by [abs(abilityStateMod(25,911))]% for [duration(1,2)] |4round:rounds;.	19496	1	ranged	0	0	0	0
+coa_pet_presentation	12057	2	1	4	5100033	Frenzy	Frenzy	Ability_Warrior_BattleShout	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1,1)] [School()] damage and increasing the damage you deal by [abs(abilityStateMod( STATE_Mod_DamageDealtPercent, 739 ))]% for [duration(1,2)] |4round:rounds.	19516	1	ranged	0	0	0	0

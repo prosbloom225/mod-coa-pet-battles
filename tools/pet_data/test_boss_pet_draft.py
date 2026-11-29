@@ -113,6 +113,11 @@ class StatTest(unittest.TestCase):
         self.assertLess(power, stamina)
         self.assertEqual(speed, round(2000 * 2000 / 3000 * 0.75 / (0.5 + 0.75 + 1.0)))
 
+    def test_stat_boss_above_every_peer_keeps_full_budget(self):
+        peers = self.peers()
+        power, speed, stamina = draft.stat_modifiers(draft.BossStats(7000, 16, 2000), peers)
+        self.assertAlmostEqual(power + speed + stamina, 2000, delta=2)
+
     def test_stat_single_boss_even_split(self):
         boss = draft.BossStats(5000, 16, 2000)
         self.assertEqual(draft.stat_modifiers(boss, [boss]), (667, 667, 667))
@@ -209,6 +214,18 @@ class SqlTest(unittest.TestCase):
         boss['picks'][0]['visual_mode'] = 'melee'
         sql = draft.write_sql(boss, pet_data(), ability_base=950000)
         self.assertIn("'[StandardDamage(1,1)] Shadow.', 11, 0, 'melee', 0, 0, 1, 0)", sql)
+
+    def test_sql_tooltip_replace_keeps_numbers(self):
+        boss = self.boss_draft()
+        boss['picks'][0]['tooltip_replace'] = [['Shadow.', 'Fire.']]
+        sql = draft.write_sql(boss, pet_data(), ability_base=950000)
+        self.assertIn("'[StandardDamage(1,1)] Fire.', 11,", sql)
+
+    def test_sql_tooltip_replace_refuses_missing_text(self):
+        boss = self.boss_draft()
+        boss['picks'][0]['tooltip_replace'] = [['Frost', 'Fire']]
+        with self.assertRaises(SystemExit):
+            draft.write_sql(boss, pet_data(), ability_base=950000)
 
     def test_sql_standin_above_49999(self):
         sql = draft.write_sql(self.boss_draft(entry=60000), pet_data(), ability_base=950000, explicit_standin=9850100)

@@ -1,0 +1,46 @@
+coa_pet_species	12264	Shazzrah	5100040	0	0	0	0	1	spell_arcane_arcanetorrent_nightborne	0.0
+coa_pet_kit	5100040	Shazzrah	0	466	483	453
+coa_pet_kit_ability	5100040	0	1	5100041
+coa_pet_kit_ability	5100040	1	2	5100042
+coa_pet_kit_ability	5100040	2	4	5100043
+coa_pet_kit_ability	5100040	0	10	5100044
+coa_pet_kit_ability	5100040	1	15	5100045
+coa_pet_kit_ability	5100040	2	20	5100046
+coa_pet_ability	5100041	Arcane Explosion	5	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage to the enemy's active pet and [StandardDamage(1,2)] [School()] damage to the enemy's backline pets.	0
+coa_pet_ability	5100042	Arcane Instability	7	3	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  A distant howl frightens the target, increasing the damage they take on the next attack by 100%, lasts [duration(1,1)] rounds.	0
+coa_pet_ability	5100043	Mass Counterspell	5	2	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage.  Interrupts the opponent's round if the user goes first.	0
+coa_pet_ability	5100044	Fierce Blow	7	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Smash the enemy, dealing [StandardDamage(1, 1)] [School()] damage.	0
+coa_pet_ability	5100045	Blink	5	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Blink to the enemy, dealing [StandardDamage(1,1)] [School()] damage.   This move always goes first.	0
+coa_pet_ability	5100046	Dampen Magic	0	3	The user shrugs off attacks, reducing all damage taken by 50% for 2 rounds.	0
+coa_pet_ability	224	Staggered Steps	-1	0	Your damage taken has been reduced by [abs(abilityStateMod( 24, 224 ))]%.	0
+coa_pet_ability_turn	5100041	1	0	255
+coa_pet_ability_turn	5100042	1	0	255
+coa_pet_ability_turn	5100043	1	0	255
+coa_pet_ability_turn	5100044	1	0	255
+coa_pet_ability_turn	5100045	1	1	6
+coa_pet_ability_turn	5100045	2	1	7
+coa_pet_ability_turn	5100045	3	0	255
+coa_pet_ability_turn	5100046	1	0	255
+coa_pet_ability_turn	224	1	0	255
+coa_pet_ability_effect	5100041	1	1	24	0	10	100	0	0	0	0
+coa_pet_ability_effect	5100041	1	2	24	0	6	100	0	0	0	0
+coa_pet_ability_effect	5100041	1	3	24	0	6	100	0	0	0	0
+coa_pet_ability_effect	5100042	1	1	50	1725	0	100	2	0	0	0
+coa_pet_ability_effect	5100043	1	1	24	0	10	100	0	0	0	0
+coa_pet_ability_effect	5100043	1	2	177	0	149	0	0	0	0	0
+coa_pet_ability_effect	5100043	1	3	131	927	0	100	0	0	0	0
+coa_pet_ability_effect	5100044	1	1	222	0	22	100	60	0	0	0
+coa_pet_ability_effect	5100045	1	1	79	0	20	10000	0	0	0	0
+coa_pet_ability_effect	5100045	1	2	116	0	0	100	0	0	0	0
+coa_pet_ability_effect	5100045	2	1	79	0	20	-10000	0	0	0	0
+coa_pet_ability_effect	5100045	2	2	116	0	0	100	0	0	0	0
+coa_pet_ability_effect	5100045	3	1	24	0	15	100	0	0	0	0
+coa_pet_ability_effect	5100046	1	1	85	0	161	0	0	0	0	0
+coa_pet_ability_effect	5100046	1	2	26	224	0	100	2	0	0	0
+coa_pet_aura_state	224	Mod_DamageTakenPercent	-50
+coa_pet_presentation	12264	0	1	1	5100041	Arcane Explosion	Arcane Explosion	spell_arcane_arcanetorrent_nightborne	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage to the enemy's active pet and [StandardDamage(1,2)] [School()] damage to the enemy's backline pets.	2105601	1	ranged	0	0	0	0
+coa_pet_presentation	12264	1	1	2	5100042	Arcane Instability	Howl	Spell_Shadow_AntiShadow	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Destabilizes the target, increasing the damage they take on the next attack by 100%, lasts [duration(1,1)] rounds.	2105606	1	ranged	0	0	0	0
+coa_pet_presentation	12264	2	1	4	5100043	Mass Counterspell	Counterspell	Spell_Frost_IceShock	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage.  Interrupts the opponent's round if the user goes first.	2105610	1	ranged	0	0	0	0
+coa_pet_presentation	12264	0	2	10	5100044	Fierce Blow	Smash	Ability_Rogue_Ambush	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1, 1)] [School()] damage.	975011	0	melee	0	0	0	0
+coa_pet_presentation	12264	1	2	15	5100045	Blink	Blinkstrike	Spell_Arcane_Blink	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1,1)] [School()] damage.   This move always goes first.	2105611	1	ranged	0	0	0	1
+coa_pet_presentation	12264	2	2	20	5100046	Dampen Magic	Staggered Steps	Spell_Nature_AbolishMagic	The user shrugs off attacks, reducing all damage taken by 50% for 2 rounds.	2105608	1	ranged	0	0	0	0

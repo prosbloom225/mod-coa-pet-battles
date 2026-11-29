@@ -1,0 +1,43 @@
+coa_pet_species	12259	Gehennas	5100020	0	0	0	0	1	spell_fire_burnout	0.0
+coa_pet_kit	5100020	Gehennas	0	509	527	564
+coa_pet_kit_ability	5100020	0	1	5100021
+coa_pet_kit_ability	5100020	1	2	5100022
+coa_pet_kit_ability	5100020	2	4	5100023
+coa_pet_kit_ability	5100020	0	10	5100024
+coa_pet_kit_ability	5100020	1	15	5100025
+coa_pet_kit_ability	5100020	2	20	5100026
+coa_pet_ability	5100021	Incinerate	6	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Blasts the enemy with fire, dealing [StandardDamage(1, 1)] [School()] damage.	0
+coa_pet_ability	5100022	Rain of Fire	6	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Turns the battlefield into a raging inferno, dealing [StandardDamage(1,1)] [School()] damage.   Fire continues to |cFFFF2020Burn|r the enemy, dealing [StandardDamage(1,1, 502)] [School()] damage each round for [duration(1,2)] |4round:rounds;.	0
+coa_pet_ability	5100023	Curse of Gehennas	6	3	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Engulfs the enemy in dark flame, dealing [StandardDamage(1,1)] [School()] damage and causing the target to receive [abs(abilityStateMod(66,793))]% less healing for [duration(1,2)] |4round:rounds.	0
+coa_pet_ability	5100024	Fierce Blow	7	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Smash the enemy, dealing [StandardDamage(1, 1)] [School()] damage.	0
+coa_pet_ability	5100025	Immolate	6	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage instantly. The enemy |cFFFF2020Burns|r for [StandardDamage(1,1,177)] additional [School()] damage per round for [duration(1,2)] |4round:rounds;.	0
+coa_pet_ability	5100026	Conjure Flame Orb	6	0	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage to the enemy's pets.  Destroys objects created by both teams.	0
+coa_pet_ability	177	Immolate	6	0	Deals [StandardDamage(1,1)] Elemental damage every round.  |cFFFF2020Burning|r	0
+coa_pet_ability_turn	5100021	1	0	255
+coa_pet_ability_turn	5100022	1	0	255
+coa_pet_ability_turn	5100023	1	0	255
+coa_pet_ability_turn	5100024	1	0	255
+coa_pet_ability_turn	5100025	1	0	255
+coa_pet_ability_turn	5100026	1	0	255
+coa_pet_ability_turn	177	1	0	255
+coa_pet_ability_effect	5100021	1	1	222	0	21	100	40	0	0	0
+coa_pet_ability_effect	5100022	1	1	24	0	15	100	0	0	0	0
+coa_pet_ability_effect	5100022	1	2	54	502	1	100	2	0	0	0
+coa_pet_ability_effect	5100023	1	1	24	0	25	100	0	0	0	0
+coa_pet_ability_effect	5100023	1	2	50	793	1	100	2	0	0	0
+coa_pet_ability_effect	5100024	1	1	222	0	22	100	60	0	0	0
+coa_pet_ability_effect	5100025	1	1	24	0	12	100	0	0	0	0
+coa_pet_ability_effect	5100025	1	2	54	177	1	100	4	0	0	0
+coa_pet_ability_effect	5100026	1	1	24	0	7	100	0	0	0	0
+coa_pet_ability_effect	5100026	1	2	24	0	7	100	0	0	0	0
+coa_pet_ability_effect	5100026	1	3	24	0	7	100	0	0	0	0
+coa_pet_ability_effect	5100026	1	4	85	0	69	100	0	0	0	0
+coa_pet_ability_effect	5100026	1	5	85	0	69	100	0	0	0	0
+coa_pet_ability_effect	177	1	1	24	0	5	100	1	0	0	0
+coa_pet_aura_state	177	Mechanic_IsBurning	1
+coa_pet_presentation	12259	0	1	1	5100021	Incinerate	Burn	spell_fire_burnout	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1, 1)] [School()] damage.	2105406	1	ranged	0	0	0	0
+coa_pet_presentation	12259	1	1	2	5100022	Rain of Fire	Flamethrower	Spell_Shadow_RainOfFire	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1,1)] [School()] damage.   Fire continues to |cFFFF2020Burn|r the enemy, dealing [StandardDamage(1,1, 502)] [School()] damage each round for [duration(1,2)] |4round:rounds;.	2105407	1	ranged	0	0	0	0
+coa_pet_presentation	12259	2	1	4	5100023	Curse of Gehennas	Darkflame	Spell_Shadow_GatherShadows	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1,1)] [School()] damage and causing the target to receive [abs(abilityStateMod(66,793))]% less healing for [duration(1,2)] |4round:rounds.	2105416	1	ranged	0	0	0	0
+coa_pet_presentation	12259	0	2	10	5100024	Fierce Blow	Smash	Ability_Rogue_Ambush	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Hits the target, dealing [StandardDamage(1, 1)] [School()] damage.	975011	0	melee	0	0	0	0
+coa_pet_presentation	12259	1	2	15	5100025	Immolate	Immolate	Spell_Fire_Immolation	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage instantly. The enemy |cFFFF2020Burns|r for [StandardDamage(1,1,177)] additional [School()] damage per round for [duration(1,2)] |4round:rounds;.	2105430	1	ranged	0	0	0	0
+coa_pet_presentation	12259	2	2	20	5100026	Conjure Flame Orb	Magma Wave	inv_elemental_primal_fire	[StandardAccuracy(1,1)] |cffffffffHit Chance|r  Deals [StandardDamage(1,1)] [School()] damage to the enemy's pets.  Destroys objects created by both teams.	2105417	1	ranged	0	0	0	0
