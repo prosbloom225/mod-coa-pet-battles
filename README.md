@@ -149,10 +149,16 @@ living, attackable enemy in combat with the owner or the owner's group; otherwis
 attack it, and its damage and healing are dealt as the owner's, so threat and kill credit are the owner's. The owner's
 combat log shows the pet as the source and the ability's visual spell as the spell.
 
+- **Ability choice**: as the pet-battle AI does, the pet finishes a multi-round ability first, then picks at random
+  among its ready abilities, skipping a self-buff that is still running. While the owner is below
+  `Ally.HealBelowPercent` health the strongest ready heal comes first; above it, heal-only abilities are skipped.
+  Recasting a damage-over-time or debuff ability refreshes it. Abilities with no effect the ally carries over (crowd
+  control only, percent-of-health heals) are never picked. The follower is marked as created by its owner, so combat
+  meters such as Recount can credit it to the owner as a guardian.
 - **Damage**: direct hits, ramping hits and damage-over-time auras. A level-25 rare pet averages `Ally.Dps` damage per
   second at `Ally.AnchorItemLevel`, growing by `Ally.Growth` every `Ally.GrowthStep` owner item levels (2,500 at item
-  level 65, 3,000 at 72). Each kit's rotation is simulated with base crit (5%, double damage) and its damage buffs to
-  find the value of one damage point. Armor, resistances and absorbs reduce the hits.
+  level 65, 3,000 at 72). Each kit is simulated over 100 seeded fights of 240 rounds, with base crit (5%, double
+  damage) and its damage buffs, to find the value of one damage point. Armor, resistances and absorbs reduce the hits.
 - **Healing**: point heals and heal-over-time auras heal the owner instead of the pet, only while the owner is below
   `Ally.HealBelowPercent` health; a heal replaces that round's attack. One heal point restores `Ally.HealPoint` health
   at the anchor item level on the same curve, for every pet (Healing Wave: 1,000 at item level 65).

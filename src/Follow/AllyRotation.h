@@ -1,6 +1,7 @@
 #ifndef COA_PET_BATTLE_FOLLOW_ALLY_ROTATION_H
 #define COA_PET_BATTLE_FOLLOW_ALLY_ROTATION_H
 
+#include "Engine/Rng.h"
 #include "Follow/AllyKit.h"
 #include <cstdint>
 #include <map>
@@ -50,7 +51,7 @@ namespace CoAPetBattles::Ally
         DamageMods targetMods;
     };
 
-    RoundAction Step(AllyKit const& kit, RotationState& state, bool ownerHurt);
+    RoundAction Step(AllyKit const& kit, RotationState& state, bool ownerHurt, Engine::Rng& rng);
     double ExpectedHitPoints(double points, DamageMods const& self, DamageMods const& target, uint32_t accuracy);
     double DamagePointsPerRound(AllyKit const& kit);
 }

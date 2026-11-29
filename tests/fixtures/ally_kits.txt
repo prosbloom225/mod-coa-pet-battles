@@ -14,3 +14,8 @@ coa_pet_aura_state	990002	Mod_DamageTakenPercent	50
 coa_pet_ability	990003	Ally Test Mend	8	0	Restores a share of health.	0
 coa_pet_ability_turn	990003	1	0	255
 coa_pet_ability_effect	990003	1	1	53	0	25	100	0	0	0	0
+coa_pet_ability	990004	Ally Test Focus	8	0	Sharpens the next attacks.	0
+coa_pet_ability_turn	990004	1	0	255
+coa_pet_ability_effect	990004	1	1	26	990005	0	100	3	0	0	0
+coa_pet_ability	990005	Ally Test Focused	8	0	Deals more damage.	0
+coa_pet_aura_state	990005	Mod_DamageDealtPercent	50

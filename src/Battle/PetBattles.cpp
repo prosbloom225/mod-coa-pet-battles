@@ -565,6 +565,7 @@ namespace CoAPetBattles::Battle
             summon->SetReactState(REACT_PASSIVE);
             summon->SetFaction(PeacefulFaction);
             summon->SetUnitFlag(UnitFlags(UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_NON_ATTACKABLE));
+            summon->SetCreatorGUID(player->GetGUID());
             uint32_t display = pet->display;
             if (display)
                 summon->SetDisplayId(display);

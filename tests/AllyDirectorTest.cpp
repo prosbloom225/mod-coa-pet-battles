@@ -2,6 +2,7 @@
 #include "Follow/Allies.h"
 #include "Follow/Followers.h"
 #include <gtest/gtest.h>
+#include <cmath>
 #include <map>
 
 using namespace CoAPetBattles;
@@ -86,6 +87,11 @@ namespace
         double Fraction() override { return 0; }
     };
 
+    uint32_t Hit(double points, double dps)
+    {
+        return uint32_t(std::lround(points * dps * 2 / DamagePointsPerRound(AllyFixture::KelpfinKit())));
+    }
+
     struct Arena
     {
         FollowWorld followWorld;
@@ -114,7 +120,7 @@ TEST(CoAPetBattlesAllyDirector, StrikesTheEngagedTargetWithCalibratedDamage)
 {
     Arena arena;
     arena.Rounds(2);
-    ASSERT_EQ(arena.world.Amounts('S'), (std::vector<uint32_t> { 1905, 3810 }));
+    ASSERT_EQ(arena.world.Amounts('S'), (std::vector<uint32_t> { Hit(20, 2500), Hit(20, 2500) }));
     EXPECT_EQ(arena.world.calls.front().target, Mob);
     EXPECT_EQ(arena.world.calls.front().visualSpell, 61685u);
     EXPECT_FALSE(arena.world.calls.front().crit);
@@ -162,7 +168,7 @@ TEST(CoAPetBattlesAllyDirector, StopsWhenTheOwnerLeavesCombat)
 
     arena.world.target = Mob;
     arena.Rounds(1);
-    EXPECT_EQ(arena.world.Amounts('S').back(), 1905u);
+    EXPECT_EQ(arena.world.Amounts('S').back(), Hit(20, 2500));
 }
 
 TEST(CoAPetBattlesAllyDirector, StopsWhileSuppressed)
@@ -180,7 +186,7 @@ TEST(CoAPetBattlesAllyDirector, ReadsItemLevelEachRound)
     arena.Rounds(1);
     arena.world.itemLevel = 72;
     arena.Rounds(1);
-    EXPECT_EQ(arena.world.Amounts('S'), (std::vector<uint32_t> { 1905, 4571 }));
+    EXPECT_EQ(arena.world.Amounts('S'), (std::vector<uint32_t> { Hit(20, 2500), Hit(20, 3000) }));
 }
 
 TEST(CoAPetBattlesAllyDirector, DisabledAlliesOnlyFollow)

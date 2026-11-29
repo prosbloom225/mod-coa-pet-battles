@@ -1,5 +1,6 @@
 #include "Follow/AllyRotation.h"
 #include <algorithm>
+#include <set>
 
 namespace CoAPetBattles::Ally
 {
@@ -7,6 +8,7 @@ namespace CoAPetBattles::Ally
     {
         constexpr double BaseCritChance = 5;
         constexpr uint32_t CalibrationRounds = 240;
+        constexpr uint32_t CalibrationFights = 100;
 
         AllyAbility const* BySlot(AllyKit const& kit, int32_t slot)
         {
@@ -31,41 +33,20 @@ namespace CoAPetBattles::Ally
 
         double DamageValue(AllyAbility const& ability)
         {
-            double const total = Sum(ability.cast, &RoundYield::damagePoints) + ability.rampMax +
+            return Sum(ability.cast, &RoundYield::damagePoints) + ability.rampMax +
                 Sum(ability.aura, &RoundYield::damagePoints);
-            return total / double(std::max<size_t>(1, ability.cast.size()));
         }
 
-        bool ModActive(RotationState const& state, int32_t slot)
+        bool SelfBuff(AllyAbility const& ability)
         {
-            return std::any_of(state.mods.begin(), state.mods.end(),
-                [slot](RotationState::ActiveMods const& mods) { return mods.slot == slot; });
+            DamageMods const& mods = ability.selfMods;
+            return ability.modRounds > 0 && (mods.dealtPercent != 0 || mods.critChance != 0 || mods.accuracy != 0);
         }
 
         bool Ready(RotationState const& state, AllyAbility const& ability)
         {
             auto const ready = state.readyAt.find(ability.slot);
-            if (ready != state.readyAt.end() && ready->second > state.round)
-                return false;
-            return std::none_of(state.auras.begin(), state.auras.end(),
-                [&ability](RotationState::ActiveAura const& aura) { return aura.slot == ability.slot; });
-        }
-
-        template<typename Value>
-        AllyAbility const* Best(AllyKit const& kit, RotationState const& state, Value value)
-        {
-            AllyAbility const* best = nullptr;
-            double bestValue = 0;
-            for (AllyAbility const& ability : kit.abilities)
-            {
-                double const candidate = value(ability);
-                if (candidate > bestValue && Ready(state, ability))
-                {
-                    best = &ability;
-                    bestValue = candidate;
-                }
-            }
-            return best;
+            return ready == state.readyAt.end() || ready->second <= state.round;
         }
 
         void Add(DamageMods& into, DamageMods const& from)
@@ -77,8 +58,9 @@ namespace CoAPetBattles::Ally
             into.flatTaken += from.flatTaken;
         }
 
-        void ApplyMods(AllyKit const& kit, RotationState& state, RoundAction& action)
+        std::set<int32_t> ApplyMods(AllyKit const& kit, RotationState& state, RoundAction& action)
         {
+            std::set<int32_t> active;
             for (RotationState::ActiveMods& mods : state.mods)
             {
                 if (AllyAbility const* ability = BySlot(kit, mods.slot))
@@ -86,21 +68,40 @@ namespace CoAPetBattles::Ally
                     Add(action.selfMods, ability->selfMods);
                     Add(action.targetMods, ability->targetMods);
                 }
+                active.insert(mods.slot);
                 --mods.left;
             }
             state.mods.erase(std::remove_if(state.mods.begin(), state.mods.end(),
                 [](RotationState::ActiveMods const& mods) { return mods.left == 0; }), state.mods.end());
+            return active;
         }
 
-        AllyAbility const* Choose(AllyKit const& kit, RotationState const& state, bool ownerHurt)
+        AllyAbility const* Choose(AllyKit const& kit, RotationState const& state, bool ownerHurt,
+            std::set<int32_t> const& activeMods, Engine::Rng& rng)
         {
             if (ownerHurt)
-                if (AllyAbility const* heal = Best(kit, state, HealValue))
-                    return heal;
+            {
+                AllyAbility const* best = nullptr;
+                for (AllyAbility const& ability : kit.abilities)
+                    if (HealValue(ability) > 0 && Ready(state, ability) &&
+                        (!best || HealValue(ability) > HealValue(*best)))
+                        best = &ability;
+                if (best)
+                    return best;
+            }
+            std::vector<AllyAbility const*> pool;
             for (AllyAbility const& ability : kit.abilities)
-                if (ability.modRounds > 0 && !ModActive(state, ability.slot) && Ready(state, ability))
-                    return &ability;
-            return Best(kit, state, DamageValue);
+            {
+                bool const useful = DamageValue(ability) > 0 || ability.modRounds > 0;
+                bool const buffRunning = SelfBuff(ability) &&
+                    (activeMods.count(ability.slot) || std::any_of(state.mods.begin(), state.mods.end(),
+                        [&ability](RotationState::ActiveMods const& mods) { return mods.slot == ability.slot; }));
+                if (useful && !buffRunning && Ready(state, ability))
+                    pool.push_back(&ability);
+            }
+            if (pool.empty())
+                return nullptr;
+            return pool[size_t(rng.Roll(1, int32_t(pool.size()))) - 1];
         }
 
         double Ramp(AllyAbility const& ability, RotationState& state, bool rampAtMax)
@@ -114,11 +115,19 @@ namespace CoAPetBattles::Ally
             return points;
         }
 
-        RoundAction Advance(AllyKit const& kit, RotationState& state, bool ownerHurt, bool rampAtMax)
+        template<typename Entry>
+        void Restart(std::vector<Entry>& entries, Entry entry)
+        {
+            entries.erase(std::remove_if(entries.begin(), entries.end(),
+                [&entry](Entry const& existing) { return existing.slot == entry.slot; }), entries.end());
+            entries.push_back(entry);
+        }
+
+        RoundAction Advance(AllyKit const& kit, RotationState& state, bool ownerHurt, bool rampAtMax, Engine::Rng& rng)
         {
             ++state.round;
             RoundAction action;
-            ApplyMods(kit, state, action);
+            std::set<int32_t> const activeMods = ApplyMods(kit, state, action);
 
             AllyAbility const* cast = nullptr;
             size_t turn = 0;
@@ -129,16 +138,16 @@ namespace CoAPetBattles::Ally
                 if (!cast || state.channel->next >= cast->cast.size())
                     state.channel.reset();
             }
-            else if ((cast = Choose(kit, state, ownerHurt)))
+            else if ((cast = Choose(kit, state, ownerHurt, activeMods, rng)))
             {
                 action.newCast = true;
                 state.readyAt[cast->slot] = state.round + cast->cooldown + 1;
                 if (cast->cast.size() > 1)
                     state.channel = RotationState::Channel { cast->slot, 1 };
                 if (!cast->aura.empty())
-                    state.auras.push_back({ cast->slot, 0 });
+                    Restart(state.auras, RotationState::ActiveAura { cast->slot, 0 });
                 if (cast->modRounds > 0)
-                    state.mods.push_back({ cast->slot, cast->modRounds });
+                    Restart(state.mods, RotationState::ActiveMods { cast->slot, cast->modRounds });
                 action.damagePoints += Ramp(*cast, state, rampAtMax);
             }
 
@@ -179,9 +188,9 @@ namespace CoAPetBattles::Ally
         }
     }
 
-    RoundAction Step(AllyKit const& kit, RotationState& state, bool ownerHurt)
+    RoundAction Step(AllyKit const& kit, RotationState& state, bool ownerHurt, Engine::Rng& rng)
     {
-        return Advance(kit, state, ownerHurt, false);
+        return Advance(kit, state, ownerHurt, false, rng);
     }
 
     double ExpectedHitPoints(double points, DamageMods const& self, DamageMods const& target, uint32_t accuracy)
@@ -197,13 +206,17 @@ namespace CoAPetBattles::Ally
 
     double DamagePointsPerRound(AllyKit const& kit)
     {
-        RotationState state;
         double total = 0;
-        for (uint32_t round = 0; round < CalibrationRounds; ++round)
+        for (uint32_t fight = 1; fight <= CalibrationFights; ++fight)
         {
-            RoundAction const action = Advance(kit, state, false, true);
-            total += ExpectedHitPoints(action.damagePoints, action.selfMods, action.targetMods, action.accuracy);
+            Engine::SeededRng rng(fight);
+            RotationState state;
+            for (uint32_t round = 0; round < CalibrationRounds; ++round)
+            {
+                RoundAction const action = Advance(kit, state, false, true, rng);
+                total += ExpectedHitPoints(action.damagePoints, action.selfMods, action.targetMods, action.accuracy);
+            }
         }
-        return total / CalibrationRounds;
+        return total / (CalibrationFights * CalibrationRounds);
     }
 }

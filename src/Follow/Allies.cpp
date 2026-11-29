@@ -68,7 +68,7 @@ namespace CoAPetBattles::Ally
 
         entry.engaged = true;
         bool const hurt = _world.HealthPercent(character) < _settings.healBelowPercent;
-        RoundAction const action = Step(*entry.kit, entry.state, hurt);
+        RoundAction const action = Step(*entry.kit, entry.state, hurt, _rng);
         double itemLevel = 0;
         double const factor = Scale(character, itemLevel);
 
