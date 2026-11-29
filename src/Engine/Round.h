@@ -18,6 +18,7 @@ namespace CoAPetBattles::Engine
     RoundResult Round(Battle& battle, std::string const& commandP, std::string const& commandE);
     std::string AI(Battle& battle, Side side);
     bool CanTrap(Battle const& battle);
+    bool AuraIsSelf(Catalog const& catalog, uint16_t prop, uint32_t aura);
     void Finish(Battle& battle);
     std::map<uint16_t, int32_t> const& UnknownEffects(Battle const& battle);
     void LuaSort(std::vector<int32_t>& values, std::function<bool(int32_t, int32_t)> const& less);

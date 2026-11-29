@@ -1,0 +1,79 @@
+#include "AllyFixture.h"
+#include <gtest/gtest.h>
+
+using namespace CoAPetBattles;
+using namespace CoAPetBattles::Ally;
+using namespace CoAPetBattles::AllyFixture;
+
+namespace
+{
+    using Pairs = std::vector<std::pair<double, double>>;
+
+    Pairs Yields(std::vector<RoundYield> const& yields)
+    {
+        Pairs pairs;
+        for (RoundYield const& yield : yields)
+            pairs.emplace_back(yield.damagePoints, yield.healPoints);
+        return pairs;
+    }
+}
+
+TEST(CoAPetBattlesAllyKit, KelpfinKitHasWaterJetHealingWaveAndFrogKiss)
+{
+    AllyKit const kit = KelpfinKit();
+    ASSERT_EQ(kit.abilities.size(), 3u);
+
+    AllyAbility const* waterJet = Find(kit, 118);
+    ASSERT_NE(waterJet, nullptr);
+    EXPECT_EQ(waterJet->slot, 1);
+    EXPECT_EQ(Yields(waterJet->cast), (Pairs { { 20, 0 } }));
+    EXPECT_EQ(waterJet->cooldown, 0u);
+    EXPECT_EQ(waterJet->accuracy, 100u);
+    EXPECT_EQ(waterJet->visualSpell, 61685u);
+    EXPECT_TRUE(waterJet->ranged);
+
+    AllyAbility const* healingWave = Find(kit, 123);
+    ASSERT_NE(healingWave, nullptr);
+    EXPECT_EQ(healingWave->slot, 2);
+    EXPECT_EQ(Yields(healingWave->cast), (Pairs { { 0, 30 } }));
+    EXPECT_EQ(healingWave->cooldown, 3u);
+    EXPECT_EQ(healingWave->visualSpell, 53426u);
+
+    AllyAbility const* frogKiss = Find(kit, 233);
+    ASSERT_NE(frogKiss, nullptr);
+    EXPECT_EQ(frogKiss->slot, 3);
+    EXPECT_DOUBLE_EQ(frogKiss->rampStart, 10);
+    EXPECT_DOUBLE_EQ(frogKiss->rampStep, 10);
+    EXPECT_DOUBLE_EQ(frogKiss->rampMax, 30);
+    EXPECT_EQ(frogKiss->cooldown, 1u);
+    EXPECT_EQ(frogKiss->visualSpell, 61685u);
+    EXPECT_TRUE(frogKiss->aura.empty());
+    EXPECT_EQ(frogKiss->modRounds, 0u);
+}
+
+TEST(CoAPetBattlesAllyKit, AuraTicksCountForTheirDuration)
+{
+    std::optional<AllyAbility> const siphon = Convert(212, 1);
+    ASSERT_TRUE(siphon);
+    EXPECT_EQ(siphon->cooldown, 0u);
+    EXPECT_EQ(Yields(siphon->cast), (Pairs { { 0, 0 } }));
+    EXPECT_EQ(Yields(siphon->aura), (Pairs { { 4, 4 }, { 4, 4 }, { 4, 4 } }));
+}
+
+TEST(CoAPetBattlesAllyKit, DebuffOnTheTargetBecomesTargetMods)
+{
+    std::optional<AllyAbility> const mark = Convert(990001, 2);
+    ASSERT_TRUE(mark);
+    EXPECT_DOUBLE_EQ(mark->targetMods.takenPercent, 50);
+    EXPECT_EQ(mark->modRounds, 3u);
+    EXPECT_EQ(mark->cooldown, 4u);
+    EXPECT_DOUBLE_EQ(mark->selfMods.dealtPercent, 0);
+    EXPECT_DOUBLE_EQ(mark->selfMods.critChance, 0);
+    EXPECT_DOUBLE_EQ(mark->selfMods.accuracy, 0);
+    EXPECT_TRUE(mark->aura.empty());
+}
+
+TEST(CoAPetBattlesAllyKit, PercentHealsAreSkipped)
+{
+    EXPECT_FALSE(Convert(990003, 1));
+}

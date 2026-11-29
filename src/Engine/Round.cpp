@@ -896,18 +896,22 @@ namespace CoAPetBattles::Engine
             return Flow::Next;
         }
 
-        bool AuraIsSelf(Catalog const& catalog, uint16_t prop, uint32_t aura)
-        {
-            static States const empty;
-            States const* found = catalog.StatesOf(aura);
-            States const& states = found ? *found : empty;
-            if (prop == 63 || prop == 26)
-                return true;
-            if (prop == 54 || prop == 172 || prop == 52 || prop == 178)
-                return false;
-            return Beneficial(states) && !Has(states, "Mechanic_IsBomb") && !(prop == 50 && AuraHostile(catalog, aura));
-        }
+    }
 
+    bool AuraIsSelf(Catalog const& catalog, uint16_t prop, uint32_t aura)
+    {
+        static States const empty;
+        States const* found = catalog.StatesOf(aura);
+        States const& states = found ? *found : empty;
+        if (prop == 63 || prop == 26)
+            return true;
+        if (prop == 54 || prop == 172 || prop == 52 || prop == 178)
+            return false;
+        return Beneficial(states) && !Has(states, "Mechanic_IsBomb") && !(prop == 50 && AuraHostile(catalog, aura));
+    }
+
+    namespace
+    {
         Flow FX25(Context& X, Fx const& f)
         {
             auto const& p = f.p;
