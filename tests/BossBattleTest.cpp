@@ -1,0 +1,234 @@
+#include "Battle/Battles.h"
+#include "Engine/PetFactory.h"
+#include "FixtureReader.h"
+#include <gtest/gtest.h>
+#include <algorithm>
+
+using namespace CoAPetBattles;
+using namespace CoAPetBattles::Battle;
+
+namespace
+{
+    constexpr uint32_t BossEntry = 12118;
+
+    DataSet const& BossData()
+    {
+        static DataSet const data = Fixtures::LoadData();
+        return data;
+    }
+
+    std::shared_ptr<Engine::Catalog const> BossCatalog()
+    {
+        static std::shared_ptr<Engine::Catalog const> const catalog =
+            std::make_shared<Engine::Catalog const>(BossData(), Settings());
+        return catalog;
+    }
+
+    class BossWorld : public CoAPetBattles::Battle::World
+    {
+    public:
+        BossWorld(Scheduler& scheduler, Engine::Catalog const& catalog) : _scheduler(scheduler)
+        {
+            std::vector<uint32_t> const species = catalog.SpeciesIds();
+            std::vector<Store::OwnedPet> pets;
+            for (size_t i = 0; i < 3; ++i)
+            {
+                Store::OwnedPet pet;
+                pet.species = species[i];
+                pet.id = species[i];
+                pet.level = 10;
+                pets.push_back(pet);
+            }
+            enemy = species[3];
+            journal = std::make_unique<Store::Journal>(1, catalog, pets,
+                std::array<Store::Team, Store::TeamCount> {}, 1, 0);
+        }
+
+        uint32_t enemy = 0;
+        std::unique_ptr<Store::Journal> journal;
+        std::vector<std::string> sent;
+        std::vector<std::pair<uint64_t, uint32_t>> victories;
+        uint64_t spawned = 0;
+
+        void Send(uint64_t, std::string_view module, std::string_view action, std::string const& payload) override
+        {
+            sent.push_back(std::string(module) + "|" + std::string(action) + "|" + payload);
+        }
+        bool Online(uint64_t) const override { return true; }
+        bool Alive(uint64_t) const override { return true; }
+        bool InCombat(uint64_t) const override { return false; }
+        bool Gm(uint64_t) const override { return true; }
+        uint32_t Account(uint64_t) const override { return 1; }
+        void MarkOrigin(uint64_t) override { }
+        bool Away(uint64_t) const override { return false; }
+        std::optional<Spawned> Spawn(uint64_t, Side, uint32_t, uint32_t display) override
+        {
+            return Spawned { ++spawned, display };
+        }
+        void Scale(uint64_t, double) override { }
+        void Despawn(uint64_t) override { }
+        std::vector<uint32_t> Displays(uint32_t) const override { return {}; }
+        uint32_t UnixNow() const override { return 1700000000 + static_cast<uint32_t>(_scheduler.Now() / 1000); }
+        Store::Journal* JournalOf(uint64_t) override { return journal.get(); }
+        void Flush(Store::Journal& target) override { target.TakeWrites(); }
+        void SyncCompanions(uint64_t) override { }
+        void Show(uint64_t, uint64_t, Cue const&) override { }
+        void Prime(uint64_t, uint32_t, uint32_t, uint32_t) override { }
+        std::optional<uint32_t> PrimeAll(uint64_t) override { return std::nullopt; }
+        std::optional<uint8_t> FoodLevel(uint32_t) override { return std::nullopt; }
+        bool HasItem(uint64_t, uint32_t) override { return false; }
+        void TakeItem(uint64_t, uint32_t) override { }
+        void Summon(uint64_t, uint32_t) override { }
+        void Dismiss(uint64_t) override { }
+        uint32_t Follower(uint64_t) override { return 0; }
+        void Suppress(uint64_t, bool) override { }
+        uint32_t SweepStandIns(uint64_t, float) override { return 0; }
+        void BossVictory(uint64_t character, uint32_t bossEntry) override
+        {
+            victories.emplace_back(character, bossEntry);
+        }
+
+        bool SentStartingWith(std::string const& prefix) const
+        {
+            return std::any_of(sent.begin(), sent.end(),
+                [&prefix](std::string const& line) { return line.rfind(prefix, 0) == 0; });
+        }
+
+        uint32_t TeamXp() const
+        {
+            uint32_t total = 0;
+            for (Store::OwnedPet const* pet : journal->Pets())
+                total += pet->xp + pet->level * 100000u;
+            return total;
+        }
+
+    private:
+        Scheduler& _scheduler;
+    };
+
+    struct BossArena
+    {
+        BossArena() : rng(7), world(scheduler, *BossCatalog()),
+            battles(BossCatalog(), BossData(), nullptr, world, scheduler, rng)
+        {
+        }
+
+        EnemySpec Boss(double health = 1.0, double damage = 1.0) const
+        {
+            EnemySpec spec;
+            spec.species = world.enemy;
+            spec.level = 25;
+            spec.quality = 4;
+            spec.boss = BossEntry;
+            spec.healthMultiplier = health;
+            spec.damageMultiplier = damage;
+            return spec;
+        }
+
+        void RunFor(uint64_t ms) { scheduler.RunUntil(scheduler.Now() + ms); }
+
+        void WinAgainstAFeebleBoss()
+        {
+            ASSERT_TRUE(battles.Start(7, std::vector<EnemySpec> { Boss(0.0001) }));
+            for (int round = 0; round < 20 && !world.SentStartingWith("pbt|end|"); ++round)
+            {
+                RunFor(4000);
+                battles.Message(7, "pbt", "cmd", "A1");
+            }
+            RunFor(10000);
+        }
+
+        Scheduler scheduler;
+        Engine::SeededRng rng;
+        BossWorld world;
+        Battles battles;
+    };
+}
+
+TEST(CoAPetBattlesBoss, BossCannotBeTrapped)
+{
+    Engine::SeededRng rng(7);
+    BossArena arena;
+    Engine::Pet const boss = BuildEnemy(*BossCatalog(), arena.Boss(), rng);
+    EXPECT_TRUE(boss.noTrap);
+}
+
+TEST(CoAPetBattlesBoss, NonBossUnchanged)
+{
+    BossArena arena;
+    EnemySpec plain = arena.Boss();
+    plain.boss = 0;
+    Engine::SeededRng first(7);
+    Engine::SeededRng second(7);
+    Engine::Pet const built = BuildEnemy(*BossCatalog(), plain, first);
+    Engine::Pet const direct = Engine::NewPet(*BossCatalog(), plain.species, plain.level, std::nullopt, second,
+        plain.quality, std::nullopt, plain.breed);
+    EXPECT_FALSE(built.noTrap);
+    EXPECT_DOUBLE_EQ(built.damageScale, 1.0);
+    EXPECT_DOUBLE_EQ(built.max, direct.max);
+    EXPECT_DOUBLE_EQ(built.hp, direct.hp);
+}
+
+TEST(CoAPetBattlesBoss, BossHealthScaled)
+{
+    BossArena arena;
+    Engine::SeededRng first(7);
+    Engine::SeededRng second(7);
+    Engine::Pet const normal = BuildEnemy(*BossCatalog(), arena.Boss(1.0), first);
+    Engine::Pet const doubled = BuildEnemy(*BossCatalog(), arena.Boss(2.0), second);
+    EXPECT_DOUBLE_EQ(doubled.max, std::floor(normal.max * 2 + 0.5));
+    EXPECT_DOUBLE_EQ(doubled.baseMax, std::floor(normal.baseMax * 2 + 0.5));
+    EXPECT_DOUBLE_EQ(doubled.hp, doubled.max);
+}
+
+TEST(CoAPetBattlesBoss, BossDamageScaleCarried)
+{
+    BossArena arena;
+    Engine::SeededRng rng(7);
+    EXPECT_DOUBLE_EQ(BuildEnemy(*BossCatalog(), arena.Boss(1.0, 2.5), rng).damageScale, 2.5);
+}
+
+TEST(CoAPetBattlesBoss, BossWinRecordsVictory)
+{
+    BossArena arena;
+    arena.WinAgainstAFeebleBoss();
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    ASSERT_EQ(arena.world.victories.size(), 1u);
+    EXPECT_EQ(arena.world.victories.front(), std::make_pair(uint64_t(7), BossEntry));
+}
+
+TEST(CoAPetBattlesBoss, BossWinGrantsNormalXp)
+{
+    BossArena arena;
+    uint32_t const before = arena.world.TeamXp();
+    arena.WinAgainstAFeebleBoss();
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    EXPECT_GT(arena.world.TeamXp(), before);
+}
+
+TEST(CoAPetBattlesBoss, BossLossRecordsNothing)
+{
+    BossArena arena;
+    ASSERT_TRUE(arena.battles.Start(7, std::vector<EnemySpec> { arena.Boss() }));
+    arena.RunFor(3000);
+    arena.battles.Message(7, "pbt", "quit", "");
+    arena.RunFor(5000);
+    EXPECT_TRUE(arena.world.victories.empty());
+}
+
+TEST(CoAPetBattlesBoss, PlainWinRecordsNoVictory)
+{
+    BossArena arena;
+    EnemySpec plain = arena.Boss();
+    plain.boss = 0;
+    plain.level = 1;
+    ASSERT_TRUE(arena.battles.Start(7, std::vector<EnemySpec> { plain }));
+    for (int round = 0; round < 20 && !arena.world.SentStartingWith("pbt|end|"); ++round)
+    {
+        arena.RunFor(4000);
+        arena.battles.Message(7, "pbt", "cmd", "A1");
+    }
+    arena.RunFor(10000);
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    EXPECT_TRUE(arena.world.victories.empty());
+}

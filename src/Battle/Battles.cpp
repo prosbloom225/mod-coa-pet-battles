@@ -74,6 +74,7 @@ namespace CoAPetBattles::Battle
         }
 
         Engine::Battle& Eng() { return _eng; }
+        void SetBoss(uint32_t boss) { _boss = boss; }
         bool Over() const { return _over; }
         bool Waiting() const { return _waiting; }
         uint32_t LastAct() const { return _lastAct; }
@@ -628,6 +629,8 @@ namespace CoAPetBattles::Battle
             Send("end", result);
             _battles.Unregister(_character, this);
             bool const win = result == "win";
+            if (win && _boss)
+                _world.BossVictory(_character, _boss);
             std::shared_ptr<Session> self = shared_from_this();
             _battles.GetScheduler().After(win ? 600 : 1200, [self, win]
             {
@@ -775,6 +778,7 @@ namespace CoAPetBattles::Battle
         uint64_t _character;
         Engine::Battle _eng;
         double _enemyLevel;
+        uint32_t _boss = 0;
         bool _over = false;
         bool _waiting = false;
         std::string _turn;
@@ -901,6 +905,25 @@ namespace CoAPetBattles::Battle
         return false;
     }
 
+    Engine::Pet BuildEnemy(Engine::Catalog const& catalog, EnemySpec const& enemy, Engine::Rng& rng)
+    {
+        Engine::Pet pet = Engine::NewPet(catalog, enemy.species, enemy.level, std::nullopt, rng, enemy.quality,
+            std::nullopt, enemy.breed);
+        if (enemy.display)
+            pet.display = enemy.display;
+        if (!enemy.boss)
+            return pet;
+        pet.noTrap = true;
+        pet.damageScale = enemy.damageMultiplier;
+        if (enemy.healthMultiplier != 1)
+        {
+            pet.max = std::max(1.0, std::floor(pet.max * enemy.healthMultiplier + 0.5));
+            pet.baseMax = std::max(1.0, std::floor(pet.baseMax * enemy.healthMultiplier + 0.5));
+            pet.hp = pet.max;
+        }
+        return pet;
+    }
+
     bool Battles::Start(uint64_t character, std::optional<std::vector<EnemySpec>> enemies)
     {
         auto const old = _sessions.find(character);
@@ -958,15 +981,15 @@ namespace CoAPetBattles::Battle
             sum += pet.level;
         double level = std::max(1.0, std::floor(sum / static_cast<double>(mine.size()) + 0.5));
         std::vector<Engine::Pet> theirs;
+        uint32_t boss = 0;
         if (enemies)
         {
             level = enemies->front().level;
             for (EnemySpec const& enemy : *enemies)
             {
-                theirs.push_back(Engine::NewPet(*_catalog, enemy.species, enemy.level, std::nullopt, _rng,
-                    enemy.quality, std::nullopt, enemy.breed));
-                if (enemy.display)
-                    theirs.back().display = enemy.display;
+                theirs.push_back(BuildEnemy(*_catalog, enemy, _rng));
+                if (enemy.boss)
+                    boss = enemy.boss;
             }
         }
         else
@@ -980,6 +1003,7 @@ namespace CoAPetBattles::Battle
             }
         }
         auto session = std::make_shared<Session>(*this, character, std::move(mine), std::move(theirs), level);
+        session->SetBoss(boss);
         for (Side side : { Side::P, Side::E })
             for (Engine::Pet& pet : session->Eng().Team(side))
             {

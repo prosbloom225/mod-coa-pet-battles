@@ -246,8 +246,11 @@ namespace CoAPetBattles::Engine
                 dealt += 25;
             if (pet.family == "Dragonkin" && pet.dragonRound && b.resolving && *pet.dragonRound == b.round)
                 dealt += 50;
-            return std::max(1.0, Damage(points, pet.power, fam, EffFam(tgt), dealt,
+            double const dealtTotal = std::max(1.0, Damage(points, pet.power, fam, EffFam(tgt), dealt,
                 Mod(&b, tgt, "Mod_DamageTakenPercent")) + Flat(b, tgt) + WeatherBonus(b, pet, tgt));
+            if (pet.damageScale == 1)
+                return dealtTotal;
+            return std::max(1.0, std::floor(dealtTotal * pet.damageScale + 0.5));
         }
 
         void DodgeEvent(std::vector<Event>& ev, Side o, int32_t oi, Side s, std::optional<std::string> text,

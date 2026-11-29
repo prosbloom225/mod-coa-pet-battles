@@ -466,3 +466,15 @@ TEST(CoAPetBattlesMechanics, UnknownPropertyIsCounted)
     ASSERT_EQ(UnknownEffects(battle).count(999), 1u);
     EXPECT_EQ(UnknownEffects(battle).at(999), 1);
 }
+
+TEST(CoAPetBattlesMechanics, DamageScaleMultipliesDealtDamage)
+{
+    ConstantRng plainRng(50);
+    Battle plain(MechanicCatalog(), { MakePet(Strike, "Beast") }, { Stunned(MakePet(Strike, "Critter")) }, plainRng);
+    double const normal = First(Round(plain, "A1", "A1").events, "dmg")->Number("dmg");
+    ConstantRng scaledRng(50);
+    Pet strong = MakePet(Strike, "Beast");
+    strong.damageScale = 2;
+    Battle scaled(MechanicCatalog(), { strong }, { Stunned(MakePet(Strike, "Critter")) }, scaledRng);
+    EXPECT_EQ(First(Round(scaled, "A1", "A1").events, "dmg")->Number("dmg"), 2 * normal);
+}

@@ -139,6 +139,7 @@ namespace CoAPetBattles::Engine
         PortalSwap portalSwap = PortalSwap::None;
         bool captured = false;
         bool noTrap = false;
+        double damageScale = 1;
         bool revived = false;
         std::optional<double> dragonRound;
         uint32_t display = 0;

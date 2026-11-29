@@ -76,6 +76,7 @@ namespace CoAPetBattles::Battle
         virtual void Suppress(uint64_t character, bool on) = 0;
         virtual uint32_t SweepStandIns(uint64_t character, float yards) = 0;
         virtual void Refused(uint64_t, std::string const&) { }
+        virtual void BossVictory(uint64_t, uint32_t) { }
     };
 
     struct EnemySpec
@@ -85,7 +86,12 @@ namespace CoAPetBattles::Battle
         double quality = 1;
         uint32_t display = 0;
         uint8_t breed = 0;
+        uint32_t boss = 0;
+        double healthMultiplier = 1;
+        double damageMultiplier = 1;
     };
+
+    Engine::Pet BuildEnemy(Engine::Catalog const& catalog, EnemySpec const& enemy, Engine::Rng& rng);
 
     class Session;
 
