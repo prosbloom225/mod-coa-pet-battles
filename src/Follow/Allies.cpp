@@ -9,13 +9,6 @@ namespace CoAPetBattles::Ally
     {
         constexpr double BaseCritChance = 5;
         constexpr int32_t RollMax = 100;
-
-        bool DealsDamage(AllyAbility const& ability)
-        {
-            auto const hits = [](RoundYield const& yield) { return yield.damagePoints > 0; };
-            return ability.rampMax > 0 || std::any_of(ability.cast.begin(), ability.cast.end(), hits) ||
-                std::any_of(ability.aura.begin(), ability.aura.end(), hits);
-        }
     }
 
     Registry::Registry(AllyWorld& world, Follow::Registry& followers, Battle::Scheduler& scheduler,

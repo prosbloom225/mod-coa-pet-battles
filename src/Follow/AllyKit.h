@@ -3,6 +3,7 @@
 
 #include "Engine/BattleTypes.h"
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -49,6 +50,8 @@ namespace CoAPetBattles::Ally
     std::optional<AllyAbility> ConvertAbility(Engine::Catalog const& catalog, Engine::PetAbility const& ability,
         int32_t slot);
     AllyKit BuildKit(Engine::Catalog const& catalog, Engine::Pet const& pet);
+    bool DealsDamage(AllyAbility const& ability);
+    void FillMissingVisuals(AllyKit& kit, std::function<bool(uint32_t)> const& usable, uint32_t fallback);
 }
 
 #endif

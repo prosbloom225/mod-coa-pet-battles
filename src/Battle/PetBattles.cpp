@@ -781,14 +781,10 @@ namespace CoAPetBattles::Battle
                 std::nullopt, pet->breed);
             Ally::AllyKit kit = Ally::BuildKit(*catalog, built);
             size_t const before = kit.abilities.size();
-            kit.abilities.erase(std::remove_if(kit.abilities.begin(), kit.abilities.end(),
-                [](Ally::AllyAbility const& ability)
-                {
-                    return !ability.visualSpell || !sSpellMgr->GetSpellInfo(ability.visualSpell);
-                }), kit.abilities.end());
+            Ally::FillMissingVisuals(kit, ServerSpell, MostUsedVisual());
             if (size_t const dropped = before - kit.abilities.size())
-                LOG_INFO("module", "Battle pet ally {} (species {}): {} abilities without a server spell for their "
-                    "visual were left out", pet->id, pet->species, dropped);
+                LOG_INFO("module", "Battle pet ally {} (species {}): {} abilities without a usable visual spell were "
+                    "left out", pet->id, pet->species, dropped);
             return kit;
         }
 
@@ -849,6 +845,22 @@ namespace CoAPetBattles::Battle
                         if (member != player && target->IsInCombatWith(member))
                             return true;
             return false;
+        }
+
+        static bool ServerSpell(uint32_t spell)
+        {
+            return spell && sSpellMgr->GetSpellInfo(spell);
+        }
+
+        static uint32_t MostUsedVisual()
+        {
+            std::map<uint32_t, uint32_t> uses;
+            for (Presentation const& presentation : sPetBattleData->Data().presentations)
+                if (ServerSpell(presentation.visualSpell))
+                    ++uses[presentation.visualSpell];
+            auto const best = std::max_element(uses.begin(), uses.end(),
+                [](auto const& a, auto const& b) { return a.second < b.second; });
+            return best == uses.end() ? 0 : best->first;
         }
 
         static Store::OwnedPet const* OwnedFollower(uint64_t character)

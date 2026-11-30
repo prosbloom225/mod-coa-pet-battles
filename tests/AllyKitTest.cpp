@@ -77,3 +77,40 @@ TEST(CoAPetBattlesAllyKit, PercentHealsAreSkipped)
 {
     EXPECT_FALSE(Convert(990003, 1));
 }
+
+TEST(CoAPetBattlesAllyKit, AnAbilityWithoutAVisualBorrowsADamageVisualFromItsKit)
+{
+    AllyKit kit = KelpfinKit();
+    for (AllyAbility& ability : kit.abilities)
+        if (ability.ability == 118)
+            ability.visualSpell = 0;
+    FillMissingVisuals(kit, [](uint32_t spell) { return spell != 0; }, 99999);
+    ASSERT_EQ(kit.abilities.size(), 3u);
+    EXPECT_EQ(Find(kit, 118)->visualSpell, 61685u);
+    EXPECT_EQ(Find(kit, 123)->visualSpell, 53426u);
+}
+
+TEST(CoAPetBattlesAllyKit, AKitWithoutAnyVisualUsesTheFallback)
+{
+    AllyKit kit = KelpfinKit();
+    for (AllyAbility& ability : kit.abilities)
+        ability.visualSpell = 0;
+    FillMissingVisuals(kit, [](uint32_t spell) { return spell != 0; }, 99999);
+    ASSERT_EQ(kit.abilities.size(), 3u);
+    for (AllyAbility const& ability : kit.abilities)
+        EXPECT_EQ(ability.visualSpell, 99999u);
+}
+
+TEST(CoAPetBattlesAllyKit, AbilitiesWithNoUsableVisualAreLeftOut)
+{
+    AllyKit kit = KelpfinKit();
+    for (AllyAbility& ability : kit.abilities)
+        if (ability.ability != 123)
+            ability.visualSpell = 0;
+    FillMissingVisuals(kit, [](uint32_t spell) { return spell == 53426; }, 0);
+    ASSERT_EQ(kit.abilities.size(), 3u);
+    EXPECT_EQ(Find(kit, 118)->visualSpell, 53426u);
+
+    FillMissingVisuals(kit, [](uint32_t) { return false; }, 0);
+    EXPECT_TRUE(kit.abilities.empty());
+}

@@ -121,6 +121,35 @@ namespace CoAPetBattles::Ally
         return out;
     }
 
+    bool DealsDamage(AllyAbility const& ability)
+    {
+        auto const hits = [](RoundYield const& yield) { return yield.damagePoints > 0; };
+        return ability.rampMax > 0 || std::any_of(ability.cast.begin(), ability.cast.end(), hits) ||
+            std::any_of(ability.aura.begin(), ability.aura.end(), hits);
+    }
+
+    void FillMissingVisuals(AllyKit& kit, std::function<bool(uint32_t)> const& usable, uint32_t fallback)
+    {
+        auto const donor = [&kit, &usable](bool damaging) -> uint32_t
+        {
+            for (AllyAbility const& ability : kit.abilities)
+                if (usable(ability.visualSpell) && (!damaging || DealsDamage(ability)))
+                    return ability.visualSpell;
+            return 0;
+        };
+        uint32_t const damageDonor = donor(true);
+        uint32_t const anyDonor = donor(false);
+        for (AllyAbility& ability : kit.abilities)
+        {
+            if (usable(ability.visualSpell))
+                continue;
+            uint32_t const borrowed = DealsDamage(ability) && damageDonor ? damageDonor : anyDonor;
+            ability.visualSpell = borrowed ? borrowed : (usable(fallback) ? fallback : 0);
+        }
+        kit.abilities.erase(std::remove_if(kit.abilities.begin(), kit.abilities.end(),
+            [&usable](AllyAbility const& ability) { return !usable(ability.visualSpell); }), kit.abilities.end());
+    }
+
     AllyKit BuildKit(Engine::Catalog const& catalog, Engine::Pet const& pet)
     {
         AllyKit kit;
