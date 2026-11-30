@@ -69,6 +69,15 @@ TEST(CoAPetBattlesJournal, XpRewardFollowsUpstream)
     EXPECT_EQ(XpNeeded(JournalCatalog(), 2), 120u);
 }
 
+TEST(CoAPetBattlesJournal, EncounterXpRewardPaysTougherEnemiesOnThePetsOwnLevel)
+{
+    EXPECT_EQ(EncounterXpReward(JournalCatalog(), 3, 3), 70u);
+    EXPECT_EQ(EncounterXpReward(JournalCatalog(), 3, 4), 84u);
+    EXPECT_EQ(EncounterXpReward(JournalCatalog(), 3, 5), 98u);
+    EXPECT_EQ(EncounterXpReward(JournalCatalog(), 6, 3), XpReward(JournalCatalog(), 6, 3));
+    EXPECT_EQ(EncounterXpReward(JournalCatalog(), 8, 3), 0u);
+}
+
 TEST(CoAPetBattlesJournal, GrantXpCarriesOverAndHealsOnLevelUp)
 {
     OwnedPet pet = Owned(10, 1);

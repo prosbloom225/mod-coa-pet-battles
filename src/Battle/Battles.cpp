@@ -443,7 +443,7 @@ namespace CoAPetBattles::Battle
                 });
                 return;
             }
-            bool const trap = !force && Engine::CanTrap(_eng);
+            bool const trap = !force && CanCapture(_eng, _battles.OneCapturePerBattle());
             _turn = std::string(force ? "force" : "go") + ";" + N(pet.cd[0]) + "," + N(pet.cd[1]) + "," +
                 N(pet.cd[2]) + ";" + (trap ? "1" : "0");
             Send("turn", _turn);
@@ -816,30 +816,53 @@ namespace CoAPetBattles::Battle
                 return;
             }
 
+            std::erase_if(participants, [&](size_t participant)
+            {
+                Store::OwnedPet const* pet = journal->Pet(team[participant].ownedPetId);
+                return !pet || pet->level >= maxLevel;
+            });
+            if (participants.empty())
+                return;
+
             uint32_t encounterXp = 0;
             for (size_t enemy = 0; enemy < _eng.Team(Side::E).size(); ++enemy)
                 if (_enemyDefeated[enemy + 1])
                     for (size_t participant : participants)
-                        if (Store::OwnedPet const* pet = journal->Pet(team[participant].ownedPetId))
-                            encounterXp += Store::XpReward(_catalog, pet->level,
-                                static_cast<uint8_t>(_eng.Team(Side::E)[enemy].level));
+                    {
+                        uint8_t const level = journal->Pet(team[participant].ownedPetId)->level;
+                        encounterXp += Store::EncounterXpReward(_catalog, level,
+                            static_cast<uint8_t>(_eng.Team(Side::E)[enemy].level));
+                    }
+            if (_wild && EvenLevelTeams())
+                encounterXp = static_cast<uint32_t>(std::floor(encounterXp * _catalog.Config().evenWildXpRate + 0.5));
             uint32_t const share = encounterXp / static_cast<uint32_t>(participants.size());
             uint32_t remainder = encounterXp % static_cast<uint32_t>(participants.size());
 
             for (size_t participant : participants)
             {
                 Engine::Pet const& battlePet = team[participant];
-                Store::OwnedPet const* before = journal->Pet(battlePet.ownedPetId);
-                if (!before)
-                    continue;
-                bool const below = before->level < maxLevel;
                 uint32_t const petXp = share + (remainder ? 1 : 0);
                 if (remainder)
                     --remainder;
                 std::optional<Store::XpGain> const gain = journal->GrantXpAmount(battlePet.ownedPetId, petXp, now);
                 if (gain)
-                    Awarded(*journal, battlePet, *gain, petXp, below, now, leveled);
+                    Awarded(*journal, battlePet, *gain, petXp, true, now, leveled);
             }
+        }
+
+        bool EvenLevelTeams() const
+        {
+            std::vector<Engine::Pet> const& mine = _eng.Team(Side::P);
+            std::vector<Engine::Pet> const& theirs = _eng.Team(Side::E);
+            if (mine.empty() || theirs.empty())
+                return false;
+            double highest = mine.front().level;
+            for (Engine::Pet const& pet : mine)
+                highest = std::max(highest, static_cast<double>(pet.level));
+            double lowest = theirs.front().level;
+            for (Engine::Pet const& pet : theirs)
+                lowest = std::min(lowest, static_cast<double>(pet.level));
+            return highest - lowest <= _catalog.Config().evenWildLevelGap;
         }
 
         void Awarded(Store::Journal& journal, Engine::Pet const& battlePet, Store::XpGain const& gain, uint32_t shown,
@@ -874,7 +897,7 @@ namespace CoAPetBattles::Battle
                     !(pet.hp > 0 && Engine::Locked(nullptr, pet, "swapOutLock")))
                     return command;
             }
-            if (kind == 'T' && pet.hp > 0 && Engine::CanTrap(_eng))
+            if (kind == 'T' && pet.hp > 0 && CanCapture(_eng, _battles.OneCapturePerBattle()))
                 return std::string("T");
             return std::nullopt;
         }
@@ -1082,6 +1105,11 @@ namespace CoAPetBattles::Battle
             if (other != character && !session->Over() && _world.Online(other) && _world.Account(other) == account)
                 return true;
         return false;
+    }
+
+    bool CanCapture(Engine::Battle const& battle, bool onePerBattle)
+    {
+        return Engine::CanTrap(battle) && !(onePerBattle && !battle.captured.empty());
     }
 
     Engine::Pet BuildEnemy(Engine::Catalog const& catalog, EnemySpec const& enemy, Engine::Rng& rng)
@@ -1314,6 +1342,43 @@ namespace CoAPetBattles::Battle
             _ownedIdClients.insert(character);
         if (action == "hello2")
             return;
+        Protocol::JournalReply const reply = JournalReplyFor(character, journal, ownedIds);
+        Protocol::HandleJournalMessage(*_catalog, *journal, ownedIds ? action.substr(0, action.size() - 1) : action,
+            payload, reply);
+        _world.Flush(*journal);
+    }
+
+    FeedOutcome Battles::FeedHurtPets(uint64_t character, std::vector<Store::Food> const& foods)
+    {
+        FeedOutcome outcome;
+        if (InBattle(character))
+        {
+            outcome.inBattle = true;
+            return outcome;
+        }
+        Store::Journal* journal = _world.JournalOf(character);
+        if (!journal)
+            return outcome;
+        auto const name = [this, journal](uint32_t petId)
+        {
+            Store::OwnedPet const* pet = journal->Pet(petId);
+            Engine::SpeciesDef const* def = pet ? _catalog->Species(pet->species) : nullptr;
+            return def ? def->name + " L" + std::to_string(pet->level) : std::to_string(petId);
+        };
+        uint32_t const now = _world.UnixNow();
+        Store::FeedPlan const plan = Store::PlanFeeding(*journal, foods, now);
+        Protocol::JournalReply const reply = JournalReplyFor(character, journal, UsesOwnedIds(character));
+        for (Store::FeedPick const& pick : plan.picks)
+            (Protocol::FeedPet(*_catalog, *journal, pick.petId, pick.item, reply) ? outcome.fed : outcome.unfed)
+                .push_back(name(pick.petId));
+        for (uint32_t petId : plan.unfed)
+            outcome.unfed.push_back(name(petId));
+        _world.Flush(*journal);
+        return outcome;
+    }
+
+    Protocol::JournalReply Battles::JournalReplyFor(uint64_t character, Store::Journal* journal, bool ownedIds)
+    {
         Protocol::JournalReply reply;
         reply.ownedIds = ownedIds;
         reply.now = _world.UnixNow();
@@ -1347,9 +1412,7 @@ namespace CoAPetBattles::Battle
             return ownedIds ? _world.FollowerId(character) : _world.Follower(character);
         };
         reply.prime = [this, character] { return _world.PrimeAll(character); };
-        Protocol::HandleJournalMessage(*_catalog, *journal, ownedIds ? action.substr(0, action.size() - 1) : action,
-            payload, reply);
-        _world.Flush(*journal);
+        return reply;
     }
 
     bool Battles::Challenge(uint64_t character, std::string const& payload)

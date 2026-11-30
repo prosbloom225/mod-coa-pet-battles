@@ -4,6 +4,8 @@
 #include "Store/Journal.h"
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <cmath>
+#include <map>
 #include <set>
 
 using namespace CoAPetBattles;
@@ -48,6 +50,8 @@ namespace
 
         uint32_t enemy = 0;
         std::unique_ptr<Store::Journal> journal;
+        std::map<uint32_t, uint8_t> foodLevels;
+        std::vector<uint32_t> taken;
         std::vector<std::string> sent;
         std::vector<std::pair<uint64_t, uint32_t>> victories;
         std::vector<uint64_t> wildVictories;
@@ -78,9 +82,13 @@ namespace
         void Show(uint64_t, uint64_t, Cue const&) override { }
         void Prime(uint64_t, uint32_t, uint32_t, uint32_t) override { }
         std::optional<uint32_t> PrimeAll(uint64_t) override { return std::nullopt; }
-        std::optional<uint8_t> FoodLevel(uint32_t) override { return std::nullopt; }
-        bool HasItem(uint64_t, uint32_t) override { return false; }
-        void TakeItem(uint64_t, uint32_t) override { }
+        std::optional<uint8_t> FoodLevel(uint32_t item) override
+        {
+            auto const found = foodLevels.find(item);
+            return found == foodLevels.end() ? std::nullopt : std::optional<uint8_t>(found->second);
+        }
+        bool HasItem(uint64_t, uint32_t item) override { return foodLevels.contains(item); }
+        void TakeItem(uint64_t, uint32_t item) override { taken.push_back(item); }
         void Summon(uint64_t, uint32_t) override { }
         void Dismiss(uint64_t) override { }
         uint32_t Follower(uint64_t) override { return 0; }
@@ -155,6 +163,43 @@ namespace
                 battles.Message(7, "pbt", "cmd", "A1");
             }
             RunFor(10000);
+        }
+
+        size_t Turns() const
+        {
+            return static_cast<size_t>(std::count_if(world.sent.begin(), world.sent.end(),
+                [](std::string const& line) { return line.rfind("pbt|turn|", 0) == 0; }));
+        }
+
+        void Play(std::vector<EnemySpec> enemies, std::vector<std::string> const& commands)
+        {
+            ASSERT_TRUE(battles.Start(7, std::move(enemies)));
+            size_t seen = 0;
+            for (size_t step = 0; step < 200 && !world.SentStartingWith("pbt|end|"); ++step)
+            {
+                RunFor(500);
+                if (Turns() == seen)
+                    continue;
+                seen = Turns();
+                battles.Message(7, "pbt", "cmd", seen <= commands.size() ? commands[seen - 1] : "A1");
+            }
+            RunFor(10000);
+        }
+
+        EnemySpec Feeble(uint8_t level) const
+        {
+            EnemySpec spec = Boss(0.0001);
+            spec.level = level;
+            return spec;
+        }
+
+        EnemySpec Wild(uint8_t level) const
+        {
+            EnemySpec spec = Boss();
+            spec.boss = 0;
+            spec.level = level;
+            spec.wild = true;
+            return spec;
         }
 
         void WinAgainstAFeebleBoss()
@@ -265,6 +310,53 @@ TEST(CoAPetBattlesBoss, EncounterXpAddsEveryDefeatedEnemy)
     uint32_t const perEnemy = Store::XpReward(*BossCatalog(), 10, 10);
     ASSERT_GT(perEnemy, 0u);
     EXPECT_EQ(arena.XpShown(), std::vector<uint32_t> { 2 * perEnemy });
+}
+
+TEST(CoAPetBattlesBoss, EncounterXpPaysTheBonusForTougherEnemies)
+{
+    BossArena arena;
+    arena.WinAgainst({ arena.Feeble(12) });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    uint32_t const even = Store::XpReward(*BossCatalog(), 10, 10);
+    ASSERT_GT(even, 0u);
+    EXPECT_EQ(arena.XpShown(), std::vector<uint32_t> { static_cast<uint32_t>(std::floor(even * 1.4 + 0.5)) });
+}
+
+TEST(CoAPetBattlesBoss, EvenLevelWildWinPaysDoubleXp)
+{
+    BossArena arena;
+    arena.WinAgainst({ arena.Wild(8) });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    EXPECT_EQ(arena.XpShown(), std::vector<uint32_t> { 2 * Store::EncounterXpReward(*BossCatalog(), 10, 8) });
+}
+
+TEST(CoAPetBattlesBoss, WildWinAgainstALowerTeamPaysSingleXp)
+{
+    BossArena arena;
+    arena.WinAgainst({ arena.Wild(7) });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    uint32_t const single = Store::EncounterXpReward(*BossCatalog(), 10, 7);
+    ASSERT_GT(single, 0u);
+    EXPECT_EQ(arena.XpShown(), std::vector<uint32_t> { single });
+}
+
+TEST(CoAPetBattlesBoss, EvenLevelBossWinPaysSingleXp)
+{
+    BossArena arena;
+    arena.WinAgainst({ arena.Feeble(10) });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    EXPECT_EQ(arena.XpShown(), std::vector<uint32_t> { Store::EncounterXpReward(*BossCatalog(), 10, 10) });
+}
+
+TEST(CoAPetBattlesBoss, MaxLevelParticipantTakesNoShare)
+{
+    BossArena arena;
+    std::vector<Store::OwnedPet const*> const pets = arena.world.journal->Pets();
+    ASSERT_GE(pets.size(), 2u);
+    ASSERT_TRUE(arena.world.journal->SetLevel(pets.front()->id, 25));
+    arena.Play({ arena.Feeble(10), arena.Feeble(10) }, { "A1", "S2", "A1" });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    EXPECT_EQ(arena.XpShown(), std::vector<uint32_t> { 2 * Store::EncounterXpReward(*BossCatalog(), 10, 10) });
 }
 
 TEST(CoAPetBattlesBoss, UpstreamXpPaysTheFirstEnemyLevelOnce)
@@ -405,4 +497,60 @@ TEST(CoAPetBattlesBoss, ChallengeWinIsNotAWildWin)
     arena.WinAgainst({ challenge });
     ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
     EXPECT_TRUE(arena.world.wildVictories.empty());
+}
+
+TEST(CoAPetBattlesBoss, FeedHurtPetsFeedsEveryHurtPetAndTakesTheFood)
+{
+    BossArena arena;
+    std::vector<Store::OwnedPet const*> const pets = arena.world.journal->Pets();
+    ASSERT_EQ(pets.size(), 3u);
+    uint32_t const now = arena.world.UnixNow();
+    ASSERT_TRUE(arena.world.journal->SetHealth(pets[0]->id, 1, now));
+    ASSERT_TRUE(arena.world.journal->SetHealth(pets[1]->id, 1, now));
+    arena.world.foodLevels = { { 1001, 10 } };
+    FeedOutcome const outcome = arena.battles.FeedHurtPets(7, { { 1001, 10, 5 } });
+    EXPECT_FALSE(outcome.inBattle);
+    EXPECT_EQ(outcome.fed.size(), 2u);
+    EXPECT_TRUE(outcome.unfed.empty());
+    EXPECT_EQ(arena.world.taken, (std::vector<uint32_t> { 1001, 1001 }));
+}
+
+TEST(CoAPetBattlesBoss, FeedHurtPetsReportsPetsNoFoodFits)
+{
+    BossArena arena;
+    std::vector<Store::OwnedPet const*> const pets = arena.world.journal->Pets();
+    ASSERT_TRUE(arena.world.journal->SetHealth(pets[0]->id, 1, arena.world.UnixNow()));
+    arena.world.foodLevels = { { 1001, 5 } };
+    FeedOutcome const outcome = arena.battles.FeedHurtPets(7, { { 1001, 5, 5 } });
+    EXPECT_TRUE(outcome.fed.empty());
+    EXPECT_EQ(outcome.unfed.size(), 1u);
+    EXPECT_TRUE(arena.world.taken.empty());
+}
+
+TEST(CoAPetBattlesBoss, FeedHurtPetsIsRefusedDuringABattle)
+{
+    BossArena arena;
+    std::vector<Store::OwnedPet const*> const pets = arena.world.journal->Pets();
+    ASSERT_TRUE(arena.world.journal->SetHealth(pets[0]->id, 1, arena.world.UnixNow()));
+    ASSERT_TRUE(arena.battles.Start(7, std::vector<EnemySpec> { arena.Boss() }));
+    arena.world.foodLevels = { { 1001, 10 } };
+    FeedOutcome const outcome = arena.battles.FeedHurtPets(7, { { 1001, 10, 5 } });
+    EXPECT_TRUE(outcome.inBattle);
+    EXPECT_TRUE(arena.world.taken.empty());
+}
+
+TEST(CoAPetBattlesBoss, OnlyOnePetCanBeCapturedPerBattle)
+{
+    Engine::SeededRng rng(7);
+    std::vector<uint32_t> const species = BossCatalog()->SpeciesIds();
+    auto const pet = [&rng](uint32_t id)
+    {
+        return Engine::NewPet(*BossCatalog(), id, 10, std::nullopt, rng, 1, std::nullopt);
+    };
+    Engine::Battle battle(*BossCatalog(), { pet(species[0]) }, { pet(species[1]), pet(species[2]) }, rng);
+    battle.Current(Engine::Side::E).hp = 1;
+    ASSERT_TRUE(CanCapture(battle, true));
+    battle.captured.push_back(2);
+    EXPECT_TRUE(CanCapture(battle, false));
+    EXPECT_FALSE(CanCapture(battle, true));
 }

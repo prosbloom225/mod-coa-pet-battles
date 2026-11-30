@@ -220,6 +220,9 @@ namespace CoAPetBattles
         uint32_t fedStepSeconds = 2;
         uint32_t fedSeconds = 20;
         double xpStep = 0.20;
+        double xpBonusStep = 0.20;
+        double evenWildXpRate = 2.0;
+        uint8_t evenWildLevelGap = 2;
     };
 
     struct WildSettings
@@ -244,6 +247,10 @@ namespace CoAPetBattles
         uint32_t tries = 8;
         float fallbackDistance = 3;
         float wander = 3;
+        uint32_t companionLevel = 3;
+        uint32_t companionChance = 50;
+        uint32_t secondCompanionLevel = 5;
+        uint32_t secondCompanionChance = 50;
     };
 
     struct BossSettings

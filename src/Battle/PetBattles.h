@@ -7,6 +7,7 @@
 #include "Follow/Followers.h"
 #include "ObjectGuid.h"
 #include <memory>
+#include <optional>
 #include <string>
 
 class Player;
@@ -35,6 +36,7 @@ namespace CoAPetBattles::Battle
         bool IsFollower(ObjectGuid guid) const;
         void Shutdown();
         bool InBattle(Player* player) const;
+        FeedOutcome FeedHurtPets(Player* player, std::optional<uint32_t> onlyItem);
         size_t StandIns(Player* player) const;
 
     private:

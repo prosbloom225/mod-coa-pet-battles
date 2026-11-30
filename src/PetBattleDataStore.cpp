@@ -208,6 +208,11 @@ namespace CoAPetBattles
             wild.tries = Whole("Tries", wild.tries);
             wild.fallbackDistance = Distance("FallbackDistance", wild.fallbackDistance);
             wild.wander = Distance("Wander", wild.wander);
+            wild.companionLevel = Whole("CompanionLevel", wild.companionLevel);
+            wild.companionChance = std::min<uint32_t>(100, Whole("CompanionChance", wild.companionChance));
+            wild.secondCompanionLevel = Whole("SecondCompanionLevel", wild.secondCompanionLevel);
+            wild.secondCompanionChance = std::min<uint32_t>(100,
+                Whole("SecondCompanionChance", wild.secondCompanionChance));
             return wild;
         }
 
@@ -284,6 +289,10 @@ namespace CoAPetBattles
             settings.fedStepSeconds);
         settings.fedSeconds = sConfigMgr->GetOption<uint32>("CoAPetBattles.FedSeconds", settings.fedSeconds);
         settings.xpStep = ReadDecimal("CoAPetBattles.XpStep", settings.xpStep);
+        settings.xpBonusStep = ReadDecimal("CoAPetBattles.XpBonusStep", settings.xpBonusStep);
+        settings.evenWildXpRate = ReadDecimal("CoAPetBattles.Wild.EvenLevelXpRate", settings.evenWildXpRate);
+        settings.evenWildLevelGap = sConfigMgr->GetOption<uint8>("CoAPetBattles.Wild.EvenLevelGap",
+            settings.evenWildLevelGap);
         _settings = settings;
         _wild = ReadWild();
         _boss = ReadBoss();

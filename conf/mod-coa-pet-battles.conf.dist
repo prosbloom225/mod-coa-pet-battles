@@ -24,6 +24,14 @@ CoAPetBattles.FedSeconds = 20
 # Experience reduction per level the defeated pet is below the winning pet.
 CoAPetBattles.XpStep = 0.20
 
+# Experience bonus per level the defeated pet is above the winning pet, on the winning pet's own same-level reward.
+CoAPetBattles.XpBonusStep = 0.20
+
+# Wild battles multiply their experience by EvenLevelXpRate when no pet on the player's team is more than
+# EvenLevelGap levels above the lowest wild pet. 1 turns the bonus off.
+CoAPetBattles.Wild.EvenLevelXpRate = 2
+CoAPetBattles.Wild.EvenLevelGap = 2
+
 # Wild pets: small pets that appear around players in the mapped zones. 0 turns them off.
 CoAPetBattles.Wild.Enable = 1
 
@@ -62,6 +70,14 @@ CoAPetBattles.Wild.MaxHeightDifference = 2.5
 CoAPetBattles.Wild.Tries = 8
 CoAPetBattles.Wild.FallbackDistance = 3
 CoAPetBattles.Wild.Wander = 3
+
+# Wild teams: from CompanionLevel a wild pet is joined by one companion with CompanionChance percent; from
+# SecondCompanionLevel the first companion always joins and a second one joins with SecondCompanionChance percent.
+# Companions are wild species of the same zone within one level of the wild pet. CompanionLevel 0 turns them off.
+CoAPetBattles.Wild.CompanionLevel = 3
+CoAPetBattles.Wild.CompanionChance = 50
+CoAPetBattles.Wild.SecondCompanionLevel = 5
+CoAPetBattles.Wild.SecondCompanionChance = 50
 
 # Boss pets: when a dungeon or raid encounter with a coa_pet_boss row completes, a battle-pet version of the boss
 # appears at the boss's spawn point until the first challenge or the instance reset. 0 turns them off.

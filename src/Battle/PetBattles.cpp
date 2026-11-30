@@ -1,4 +1,5 @@
 #include "PetBattles.h"
+#include "Bag.h"
 #include "Boss/BossPets.h"
 #include "CellImpl.h"
 #include "Creature.h"
@@ -1035,6 +1036,31 @@ namespace CoAPetBattles::Battle
     bool PetBattles::InBattle(Player* player) const
     {
         return player && _battles && _battles->InBattle(Character(player));
+    }
+
+    FeedOutcome PetBattles::FeedHurtPets(Player* player, std::optional<uint32_t> onlyItem)
+    {
+        if (!player || !_battles)
+            return {};
+        std::map<uint32_t, uint32_t> counts;
+        auto const add = [&counts, onlyItem](Item const* item)
+        {
+            if (item && (!onlyItem || item->GetEntry() == *onlyItem))
+                counts[item->GetEntry()] += item->GetCount();
+        };
+        for (uint8 slot = INVENTORY_SLOT_ITEM_START; slot < INVENTORY_SLOT_ITEM_END; ++slot)
+            add(player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot));
+        for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
+            if (Bag const* container = player->GetBagByPos(bag))
+                for (uint32 slot = 0; slot < container->GetBagSize(); ++slot)
+                    add(container->GetItemByPos(static_cast<uint8>(slot)));
+        std::vector<Store::Food> foods;
+        for (auto const& [item, count] : counts)
+            if (std::optional<uint8_t> const level = _world->FoodLevel(item))
+                foods.push_back({ item, *level, count });
+        FeedOutcome outcome = _battles->FeedHurtPets(Character(player), foods);
+        outcome.noFood = foods.empty();
+        return outcome;
     }
 
     size_t PetBattles::StandIns(Player* player) const

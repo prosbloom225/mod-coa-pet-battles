@@ -139,6 +139,9 @@ namespace CoAPetBattles::Wild
         void Remove(uint64_t key, bool startCooldown, bool consume);
         void Scan(WildPlayer const& player, uint32_t now);
         std::vector<Battle::EnemySpec> BuildEnemies(Pet const& pet);
+        size_t CompanionCount(uint8_t level);
+        std::vector<uint32_t> CompanionPool(Pet const& pet) const;
+        uint8_t CompanionLevel(Pet const& pet, uint8_t level);
         std::string const& NameOf(uint32_t species) const;
         bool IsWildSpecies(uint32_t species) const;
         bool IsAdoptSpecies(uint32_t species) const;

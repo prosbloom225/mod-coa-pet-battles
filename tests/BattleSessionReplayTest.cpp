@@ -447,6 +447,7 @@ namespace
             return found == WorldData().modelInfo.end() ? std::nullopt : std::optional(found->second);
         }, world, scheduler, rng);
         battles.SetXpRule(XpRule::Upstream);
+        battles.SetOneCapturePerBattle(false);
         scheduler.Every(5000, [&battles] { battles.Watchdog(); });
 
         std::vector<std::string> expected;

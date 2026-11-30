@@ -33,6 +33,19 @@ namespace CoAPetBattles::Store
         return factor > 0.001 ? static_cast<uint32_t>(std::floor(base * factor + 0.5)) : 0;
     }
 
+    uint32_t EncounterXpReward(Engine::Catalog const& catalog, uint8_t petLevel, uint8_t enemyLevel)
+    {
+        uint8_t const pet = ClampLevel(catalog, petLevel);
+        uint8_t const enemy = ClampLevel(catalog, enemyLevel);
+        if (enemy <= pet)
+            return XpReward(catalog, petLevel, enemyLevel);
+        std::array<double, 2> const* row = catalog.Xp(pet);
+        if (!row)
+            return 0;
+        double const factor = 1 + (enemy - pet) * catalog.Config().xpBonusStep;
+        return static_cast<uint32_t>(std::floor((*row)[1] * factor + 0.5));
+    }
+
     uint32_t XpNeeded(Engine::Catalog const& catalog, uint8_t level)
     {
         std::array<double, 2> const* row = catalog.Xp(ClampLevel(catalog, level));
@@ -356,6 +369,42 @@ namespace CoAPetBattles::Store
         Keep(pet);
         _fed[petId] = { now, now + _catalog->Config().fedSeconds };
         return FeedResult::Fed;
+    }
+
+    bool Journal::BeingFed(OwnedPet const& pet, uint32_t now) const
+    {
+        auto const fed = _fed.find(pet.id);
+        return fed != _fed.end() && fed->second.first == pet.healthAt && now < fed->second.second;
+    }
+
+    FeedPlan PlanFeeding(Journal const& journal, std::vector<Food> foods, uint32_t now)
+    {
+        std::sort(foods.begin(), foods.end(), [](Food const& a, Food const& b)
+        {
+            return a.level != b.level ? a.level < b.level : a.item < b.item;
+        });
+        std::vector<OwnedPet const*> hurt;
+        for (OwnedPet const* pet : journal.Pets())
+            if (journal.CurrentHealth(*pet, now) < journal.MaxHealth(*pet) && !journal.BeingFed(*pet, now))
+                hurt.push_back(pet);
+        std::sort(hurt.begin(), hurt.end(), [](OwnedPet const* a, OwnedPet const* b)
+        {
+            return a->level != b->level ? a->level > b->level : a->id < b->id;
+        });
+        FeedPlan plan;
+        for (OwnedPet const* pet : hurt)
+        {
+            auto const food = std::find_if(foods.begin(), foods.end(),
+                [pet](Food const& candidate) { return candidate.count && candidate.level >= pet->level; });
+            if (food == foods.end())
+            {
+                plan.unfed.push_back(pet->id);
+                continue;
+            }
+            --food->count;
+            plan.picks.push_back({ pet->id, food->item });
+        }
+        return plan;
     }
 
     bool Journal::SetHealth(uint32_t petId, uint32_t health, uint32_t now)

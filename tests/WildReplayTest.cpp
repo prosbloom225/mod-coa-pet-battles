@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -453,7 +455,9 @@ TEST(CoAPetBattlesWild, EveryRecordedSituationReplays)
         FakeWorld world;
         Prepare(world, situation);
         Engine::ReplayRng rng(situation.rolls);
-        Registry registry(WildCatalog(), Fixture().data, WildSettings(), Scale(), world, rng);
+        WildSettings alone;
+        alone.companionLevel = 0;
+        Registry registry(WildCatalog(), Fixture().data, alone, Scale(), world, rng);
         for (auto const& [time, input] : situation.inputs)
         {
             world.clock = time;
@@ -478,37 +482,90 @@ TEST(CoAPetBattlesWild, EveryRecordedSituationReplays)
     }
 }
 
-TEST(CoAPetBattlesWild, HighLevelWildPetRemainsASingleOpponent)
+namespace
 {
-    FakeWorld world;
-    world.ground[0] = 0;
-    Person gm;
-    gm.zone = 3483;
-    world.people[1] = gm;
-    Thing mob;
-    mob.mob = true;
-    mob.order = 1;
-    mob.entry = 16907;
-    mob.x = 8;
-    mob.level = 60;
-    world.things[100] = mob;
-    Engine::SeededRng rng(5);
-    Registry registry(WildCatalog(), Fixture().data, WildSettings(), Scale(), world, rng);
-    world.clock = 5000;
-    registry.Tick();
-    ASSERT_EQ(registry.Count(), 1u);
-    uint64_t const pet = world.lastSpawn;
-    world.things[pet].x = 1;
-    world.things[pet].y = 0;
-    world.produced.clear();
-    registry.Select(1, pet, 1, 0, 0);
-    auto const start = std::find_if(world.produced.begin(), world.produced.end(),
-        [](std::string const& line) { return line.find(" start 1 ") != std::string::npos; });
-    ASSERT_NE(start, world.produced.end());
-    EXPECT_EQ(start->rfind("5000 start 1 16907:", 0), 0u) << *start;
-    EXPECT_EQ(std::count(start->begin(), start->end(), ' '), 3) << *start;
-    ASSERT_EQ(world.startedEnemies.size(), 1u);
-    EXPECT_TRUE(world.startedEnemies.front().wild);
+    std::vector<Battle::EnemySpec> ChallengeHighLevelPet(WildSettings const& settings, uint32_t seed)
+    {
+        FakeWorld world;
+        world.ground[0] = 0;
+        Person gm;
+        gm.zone = 3483;
+        world.people[1] = gm;
+        Thing mob;
+        mob.mob = true;
+        mob.order = 1;
+        mob.entry = 16907;
+        mob.x = 8;
+        mob.level = 60;
+        world.things[100] = mob;
+        Engine::SeededRng rng(seed);
+        Registry registry(WildCatalog(), Fixture().data, settings, Scale(), world, rng);
+        world.clock = 5000;
+        registry.Tick();
+        if (registry.Count() != 1)
+            return {};
+        uint64_t const pet = world.lastSpawn;
+        world.things[pet].x = 1;
+        world.things[pet].y = 0;
+        registry.Select(1, pet, 1, 0, 0);
+        return world.startedEnemies;
+    }
+}
+
+TEST(CoAPetBattlesWild, WildPetFightsAloneWithCompanionsOff)
+{
+    WildSettings settings;
+    settings.companionLevel = 0;
+    std::vector<Battle::EnemySpec> const team = ChallengeHighLevelPet(settings, 5);
+    ASSERT_EQ(team.size(), 1u);
+    EXPECT_EQ(team.front().species, 16907u);
+    EXPECT_TRUE(team.front().wild);
+}
+
+TEST(CoAPetBattlesWild, WildPetFightsAloneBelowTheCompanionLevel)
+{
+    WildSettings settings;
+    settings.companionLevel = 255;
+    EXPECT_EQ(ChallengeHighLevelPet(settings, 5).size(), 1u);
+}
+
+TEST(CoAPetBattlesWild, HighLevelWildPetBringsZoneCompanions)
+{
+    std::set<uint32_t> zoneSpecies;
+    for (ZoneSpecies const& row : Fixture().data.zoneSpecies)
+        if (row.zone == 3483)
+            zoneSpecies.insert(row.species);
+    std::set<size_t> sizes;
+    for (uint32_t seed = 1; seed <= 32; ++seed)
+    {
+        std::vector<Battle::EnemySpec> const team = ChallengeHighLevelPet(WildSettings(), seed);
+        ASSERT_GE(team.size(), 2u) << "seed " << seed;
+        ASSERT_LE(team.size(), 3u) << "seed " << seed;
+        sizes.insert(team.size());
+        EXPECT_EQ(team.front().species, 16907u);
+        for (Battle::EnemySpec const& companion : team)
+        {
+            EXPECT_TRUE(companion.wild);
+            EXPECT_LE(std::abs(int32_t(companion.level) - int32_t(team.front().level)), 1) << "seed " << seed;
+            if (&companion != &team.front())
+                EXPECT_TRUE(zoneSpecies.empty() ? companion.species == 16907u : zoneSpecies.contains(companion.species))
+                    << "seed " << seed << " species " << companion.species;
+        }
+    }
+    EXPECT_EQ(sizes, (std::set<size_t> { 2, 3 }));
+}
+
+TEST(CoAPetBattlesWild, SecondCompanionFollowsItsChance)
+{
+    WildSettings never;
+    never.secondCompanionChance = 0;
+    WildSettings always;
+    always.secondCompanionChance = 100;
+    for (uint32_t seed = 1; seed <= 8; ++seed)
+    {
+        EXPECT_EQ(ChallengeHighLevelPet(never, seed).size(), 2u) << "seed " << seed;
+        EXPECT_EQ(ChallengeHighLevelPet(always, seed).size(), 3u) << "seed " << seed;
+    }
 }
 
 TEST(CoAPetBattlesWild, ChallengeIsRefusedDuringABattle)

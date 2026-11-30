@@ -324,7 +324,57 @@ namespace CoAPetBattles::Wild
         first.breed = Engine::RollBreed(*_catalog, first.species, _rng);
         first.wild = true;
         team.push_back(first);
+        size_t const companions = CompanionCount(level);
+        if (!companions)
+            return team;
+        std::vector<uint32_t> const pool = CompanionPool(pet);
+        for (size_t i = 0; i < companions; ++i)
+        {
+            Battle::EnemySpec companion;
+            companion.species = pool[static_cast<size_t>(_rng.Roll(1, static_cast<int32_t>(pool.size()))) - 1];
+            companion.level = CompanionLevel(pet, level);
+            companion.quality = Engine::RollQuality(*_catalog, _rng);
+            companion.breed = Engine::RollBreed(*_catalog, companion.species, _rng);
+            companion.wild = true;
+            team.push_back(companion);
+        }
         return team;
+    }
+
+    size_t Registry::CompanionCount(uint8_t level)
+    {
+        if (!_settings.companionLevel || level < _settings.companionLevel)
+            return 0;
+        if (level < _settings.secondCompanionLevel)
+            return _rng.Roll(1, 100) <= static_cast<int32_t>(_settings.companionChance) ? 1 : 0;
+        return _rng.Roll(1, 100) <= static_cast<int32_t>(_settings.secondCompanionChance) ? 2 : 1;
+    }
+
+    std::vector<uint32_t> Registry::CompanionPool(Pet const& pet) const
+    {
+        std::vector<uint32_t> pool;
+        for (ZoneSpecies const& row : _data.zoneSpecies)
+            if (row.zone == pet.zone && IsWildSpecies(row.species) && _catalog->Species(row.species) &&
+                std::find(pool.begin(), pool.end(), row.species) == pool.end())
+                pool.push_back(row.species);
+        if (pool.empty())
+            pool.push_back(pet.species);
+        return pool;
+    }
+
+    uint8_t Registry::CompanionLevel(Pet const& pet, uint8_t level)
+    {
+        int32_t lowest = 1;
+        int32_t highest = _catalog->Config().maxLevel;
+        auto const zone = _data.zones.find(pet.zone);
+        if (zone != _data.zones.end())
+        {
+            lowest = std::max<int32_t>(lowest, zone->second.petLevelMin);
+            highest = std::min<int32_t>(highest, zone->second.petLevelMax);
+        }
+        lowest = std::min<int32_t>(lowest, level);
+        highest = std::max<int32_t>(highest, level);
+        return static_cast<uint8_t>(std::clamp(int32_t(level) + _rng.Roll(-1, 1), lowest, highest));
     }
 
     void Registry::Select(uint64_t character, uint64_t key, uint32_t option, double x, double y)

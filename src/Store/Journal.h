@@ -80,9 +80,31 @@ namespace CoAPetBattles::Store
     };
 
     uint32_t XpReward(Engine::Catalog const& catalog, uint8_t petLevel, uint8_t enemyLevel);
+    uint32_t EncounterXpReward(Engine::Catalog const& catalog, uint8_t petLevel, uint8_t enemyLevel);
     uint32_t XpNeeded(Engine::Catalog const& catalog, uint8_t level);
 
     enum class FeedResult { Fed, NotOwned, FullHealth, TooWeak };
+
+    struct Food
+    {
+        uint32_t item = 0;
+        uint8_t level = 0;
+        uint32_t count = 0;
+    };
+
+    struct FeedPick
+    {
+        uint32_t petId = 0;
+        uint32_t item = 0;
+
+        bool operator==(FeedPick const&) const = default;
+    };
+
+    struct FeedPlan
+    {
+        std::vector<FeedPick> picks;
+        std::vector<uint32_t> unfed;
+    };
 
     class Journal
     {
@@ -115,6 +137,7 @@ namespace CoAPetBattles::Store
         bool SetHealth(uint32_t petId, uint32_t health, uint32_t now);
         size_t HealAll();
         FeedResult Feed(uint32_t petId, uint8_t foodLevel, uint32_t now);
+        bool BeingFed(OwnedPet const& pet, uint32_t now) const;
 
         TeamResult SetTeam(uint8_t team, std::array<uint32_t, 3> slots);
         bool SetActiveTeam(uint8_t team);
@@ -151,6 +174,8 @@ namespace CoAPetBattles::Store
         std::vector<RowWrite> _writes;
         std::map<uint32_t, std::pair<uint32_t, uint32_t>> _fed;
     };
+
+    FeedPlan PlanFeeding(Journal const& journal, std::vector<Food> foods, uint32_t now);
 }
 
 #endif

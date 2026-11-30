@@ -90,6 +90,7 @@ namespace
                 { "follower", HandleFollower, SEC_GAMEMASTER, Console::No },
                 { "ally", HandleAlly, SEC_GAMEMASTER, Console::No },
                 { "challenge", HandleChallenge, SEC_PLAYER, Console::No },
+                { "feed", HandleFeed, SEC_PLAYER, Console::No },
                 { "boss", HandleBoss, SEC_GAMEMASTER, Console::No },
                 { "bosschallenge", HandleBossChallenge, SEC_GAMEMASTER, Console::No },
                 { "bossvictories", HandleBossVictories, SEC_GAMEMASTER, Console::No },
@@ -382,6 +383,42 @@ namespace
             handler->SendSysMessage(Acore::StringFormat("Ally: {} ilvl {:.1f} dps {:.0f} heal/point {:.2f} target {}",
                 species ? std::to_string(species) : std::string("none"), status.itemLevel, status.dps,
                 status.healPerPoint, status.target ? ObjectGuid(*status.target).ToString() : std::string("none")));
+            return true;
+        }
+
+        static std::string Listed(std::vector<std::string> const& names)
+        {
+            std::string text;
+            for (std::string const& name : names)
+                text += (text.empty() ? "" : ", ") + name;
+            return text;
+        }
+
+        static bool HandleFeed(ChatHandler* handler, Optional<Variant<Hyperlink<item>, uint32>> food)
+        {
+            Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+            if (!player)
+                return false;
+            std::optional<uint32_t> onlyItem;
+            if (food)
+                onlyItem = food->holds_alternative<Hyperlink<item>>() ? food->get<Hyperlink<item>>()->Item->ItemId
+                    : food->get<uint32>();
+            CoAPetBattles::Battle::FeedOutcome const outcome = sPetBattles->FeedHurtPets(player, onlyItem);
+            if (outcome.inBattle)
+            {
+                handler->SendErrorMessage("Pets cannot be fed during a battle.", false);
+                return false;
+            }
+            if (outcome.fed.empty() && outcome.unfed.empty())
+            {
+                handler->SendSysMessage("None of your pets are hurt.");
+                return true;
+            }
+            if (!outcome.fed.empty())
+                handler->SendSysMessage("Fed " + std::to_string(outcome.fed.size()) + " pets: " + Listed(outcome.fed));
+            if (!outcome.unfed.empty())
+                handler->SendSysMessage(std::string(outcome.noFood ? (onlyItem ? "You carry none of that pet food" :
+                    "You carry no pet food") : "No food of their level or higher") + " for: " + Listed(outcome.unfed));
             return true;
         }
 

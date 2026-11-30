@@ -4,6 +4,7 @@
 #include "Engine/Battle.h"
 #include "Engine/Catalog.h"
 #include "PetScale.h"
+#include "Protocol/JournalMessages.h"
 #include "Scheduler.h"
 #include "Store/Journal.h"
 #include <map>
@@ -109,8 +110,17 @@ namespace CoAPetBattles::Battle
     };
 
     Engine::Pet BuildEnemy(Engine::Catalog const& catalog, EnemySpec const& enemy, Engine::Rng& rng);
+    bool CanCapture(Engine::Battle const& battle, bool onePerBattle);
 
     class Session;
+
+    struct FeedOutcome
+    {
+        bool inBattle = false;
+        bool noFood = false;
+        std::vector<std::string> fed;
+        std::vector<std::string> unfed;
+    };
 
     enum class XpRule
     {
@@ -129,6 +139,7 @@ namespace CoAPetBattles::Battle
             std::string const& payload);
         bool Start(uint64_t character, std::optional<std::vector<EnemySpec>> enemies);
         bool Challenge(uint64_t character, std::string const& payload);
+        FeedOutcome FeedHurtPets(uint64_t character, std::vector<Store::Food> const& foods);
         void Logout(uint64_t character);
         void Abandon(uint64_t character);
         uint32_t Clean(uint64_t character);
@@ -144,6 +155,8 @@ namespace CoAPetBattles::Battle
         PetScale const& GetScale() const { return _scale; }
         XpRule GetXpRule() const { return _xpRule; }
         void SetXpRule(XpRule rule) { _xpRule = rule; }
+        bool OneCapturePerBattle() const { return _oneCapturePerBattle; }
+        void SetOneCapturePerBattle(bool one) { _oneCapturePerBattle = one; }
         bool UsesOwnedIds(uint64_t character) const { return _ownedIdClients.contains(character); }
         void SendJournalPet(uint64_t character, Store::Journal const& journal, Store::OwnedPet const& pet,
             uint32_t now);
@@ -156,6 +169,7 @@ namespace CoAPetBattles::Battle
         void ClearLingering(uint64_t character);
         void NotifyRelease(uint32_t account, uint32_t petId);
         void FedRefresh(uint64_t character, uint32_t petId, uint32_t remaining, uint64_t stepMs);
+        Protocol::JournalReply JournalReplyFor(uint64_t character, Store::Journal* journal, bool ownedIds);
 
         std::shared_ptr<Engine::Catalog const> _catalog;
         PetScale _scale;
@@ -163,6 +177,7 @@ namespace CoAPetBattles::Battle
         Scheduler& _scheduler;
         Engine::Rng& _rng;
         XpRule _xpRule = XpRule::Encounter;
+        bool _oneCapturePerBattle = true;
         std::set<uint64_t> _ownedIdClients;
         std::map<uint64_t, std::shared_ptr<Session>> _sessions;
         std::multimap<uint64_t, std::weak_ptr<Session>> _lingering;

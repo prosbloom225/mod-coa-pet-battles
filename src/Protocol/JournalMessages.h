@@ -32,6 +32,8 @@ namespace CoAPetBattles::Protocol
     std::string TeamMessage(Store::Journal const& journal, uint8_t team, bool ownedIds = false);
     std::string PetMessage(Engine::Catalog const& catalog, Store::Journal const& journal, Store::OwnedPet const& pet,
         uint32_t now, bool ownedIds = false);
+    bool FeedPet(Engine::Catalog const& catalog, Store::Journal& journal, uint32_t petId, uint32_t item,
+        JournalReply const& reply);
     void SendJournal(Engine::Catalog const& catalog, Store::Journal const& journal, JournalReply const& reply);
     bool HandleJournalMessage(Engine::Catalog const& catalog, Store::Journal& journal, std::string const& action,
         std::string const& payload, JournalReply const& reply);

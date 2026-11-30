@@ -73,3 +73,65 @@ TEST(CoAPetBattlesFeeding, FullHealthIsRefused)
     uint32_t const other = FeedingCatalog()->SpeciesIds()[1];
     EXPECT_EQ(fed.journal->Feed(other, 25, Fed::Start), Store::FeedResult::NotOwned);
 }
+
+namespace
+{
+    struct Kennel
+    {
+        Kennel(std::vector<std::pair<uint8_t, bool>> const& pets)
+        {
+            std::vector<uint32_t> const species = FeedingCatalog()->SpeciesIds();
+            std::vector<Store::OwnedPet> owned;
+            for (size_t i = 0; i < pets.size(); ++i)
+            {
+                Store::OwnedPet pet;
+                pet.species = species[i];
+                pet.id = species[i];
+                pet.level = pets[i].first;
+                owned.push_back(pet);
+                ids.push_back(pet.id);
+            }
+            journal = std::make_unique<Store::Journal>(1, *FeedingCatalog(), owned,
+                std::array<Store::Team, Store::TeamCount> {}, 1, 0);
+            for (size_t i = 0; i < pets.size(); ++i)
+                if (pets[i].second)
+                    journal->SetHealth(ids[i], 1, Fed::Start);
+        }
+
+        std::vector<uint32_t> ids;
+        std::unique_ptr<Store::Journal> journal;
+    };
+}
+
+TEST(CoAPetBattlesFeeding, PlanFeedsEveryHurtPetWithTheWeakestFoodThatWorks)
+{
+    Kennel kennel({ { 5, true }, { 15, true }, { 20, false } });
+    Store::FeedPlan const plan = Store::PlanFeeding(*kennel.journal,
+        { { 300, 25, 5 }, { 100, 5, 5 }, { 200, 15, 5 } }, Fed::Start);
+    EXPECT_EQ(plan.picks, (std::vector<Store::FeedPick> { { kennel.ids[1], 200 }, { kennel.ids[0], 100 } }));
+    EXPECT_TRUE(plan.unfed.empty());
+}
+
+TEST(CoAPetBattlesFeeding, PlanGivesScarceStrongFoodToTheHighestLevelPet)
+{
+    Kennel kennel({ { 5, true }, { 15, true } });
+    Store::FeedPlan const plan = Store::PlanFeeding(*kennel.journal, { { 200, 15, 1 } }, Fed::Start);
+    EXPECT_EQ(plan.picks, (std::vector<Store::FeedPick> { { kennel.ids[1], 200 } }));
+    EXPECT_EQ(plan.unfed, (std::vector<uint32_t> { kennel.ids[0] }));
+}
+
+TEST(CoAPetBattlesFeeding, PlanListsPetsNoFoodFits)
+{
+    Kennel kennel({ { 20, true } });
+    Store::FeedPlan const plan = Store::PlanFeeding(*kennel.journal, { { 100, 5, 9 } }, Fed::Start);
+    EXPECT_TRUE(plan.picks.empty());
+    EXPECT_EQ(plan.unfed, (std::vector<uint32_t> { kennel.ids[0] }));
+}
+
+TEST(CoAPetBattlesFeeding, PlanSkipsPetsAlreadyBeingFed)
+{
+    Kennel kennel({ { 5, true }, { 5, true } });
+    ASSERT_EQ(kennel.journal->Feed(kennel.ids[0], 5, Fed::Start), Store::FeedResult::Fed);
+    Store::FeedPlan const plan = Store::PlanFeeding(*kennel.journal, { { 100, 5, 5 } }, Fed::Start + 1);
+    EXPECT_EQ(plan.picks, (std::vector<Store::FeedPick> { { kennel.ids[1], 100 } }));
+}

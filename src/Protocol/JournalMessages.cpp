@@ -58,6 +58,62 @@ namespace CoAPetBattles::Protocol
             std::to_string(Store::XpNeeded(catalog, level)) + "," + def->name;
     }
 
+    bool FeedPet(Engine::Catalog const& catalog, Store::Journal& journal, uint32_t petId, uint32_t item,
+        JournalReply const& reply)
+    {
+        auto const say = [&reply](std::string const& text) { reply.send("pbt", "msg", text); };
+        if (reply.inBattle && reply.inBattle())
+        {
+            say("Pets cannot be fed during a battle.");
+            return false;
+        }
+        Store::OwnedPet const* pet = journal.Pet(petId);
+        Engine::SpeciesDef const* def = pet ? catalog.Species(pet->species) : nullptr;
+        if (!pet || !def)
+        {
+            say("You do not own that pet.");
+            return false;
+        }
+        std::optional<uint8_t> const level = reply.foodLevel ? reply.foodLevel(item) : std::nullopt;
+        if (!level)
+        {
+            say("That is not food a pet can eat.");
+            return false;
+        }
+        if (!reply.hasItem || !reply.hasItem(item))
+        {
+            say("You do not have that food.");
+            return false;
+        }
+        std::string const petLevel = std::to_string(pet->level);
+        switch (journal.Feed(petId, *level, reply.now))
+        {
+            case Store::FeedResult::NotOwned:
+                say("You do not own that pet.");
+                return false;
+            case Store::FeedResult::FullHealth:
+                say(def->name + " is already at full health.");
+                return false;
+            case Store::FeedResult::TooWeak:
+                say("That food is too weak for a level " + petLevel + " pet: it needs a food of level " + petLevel +
+                    " or more.");
+                return false;
+            case Store::FeedResult::Fed:
+                break;
+        }
+        if (reply.takeItem)
+            reply.takeItem(item);
+        Settings const& settings = catalog.Config();
+        if (reply.fedRefresh && settings.fedStepSeconds)
+            reply.fedRefresh(petId, settings.fedSeconds / settings.fedStepSeconds + 1,
+                uint64_t(settings.fedStepSeconds) * 1000);
+        reply.send("pbj", reply.ownedIds ? "pet2" : "pet",
+            PetMessage(catalog, journal, *journal.Pet(petId), reply.now, reply.ownedIds));
+        say(def->name + " is well fed and recovers health for " + std::to_string(settings.fedSeconds) +
+            " seconds.");
+        return true;
+    }
+
     namespace
     {
         bool Feed(Engine::Catalog const& catalog, Store::Journal& journal, std::string const& payload,
@@ -71,59 +127,8 @@ namespace CoAPetBattles::Protocol
             std::optional<uint32_t> const food = Species(match[2].str());
             if (!key || !food)
                 return false;
-            uint32_t const item = *food;
-            auto const say = [&reply](std::string const& text) { reply.send("pbt", "msg", text); };
-            if (reply.inBattle && reply.inBattle())
-            {
-                say("Pets cannot be fed during a battle.");
-                return false;
-            }
             Store::OwnedPet const* pet = SelectedPet(journal, *key, reply.ownedIds);
-            Engine::SpeciesDef const* def = pet ? catalog.Species(pet->species) : nullptr;
-            if (!pet || !def)
-            {
-                say("You do not own that pet.");
-                return false;
-            }
-            std::optional<uint8_t> const level = reply.foodLevel ? reply.foodLevel(item) : std::nullopt;
-            if (!level)
-            {
-                say("That is not food a pet can eat.");
-                return false;
-            }
-            if (!reply.hasItem || !reply.hasItem(item))
-            {
-                say("You do not have that food.");
-                return false;
-            }
-            std::string const petLevel = std::to_string(pet->level);
-            uint32_t const petId = pet->id;
-            switch (journal.Feed(petId, *level, reply.now))
-            {
-                case Store::FeedResult::NotOwned:
-                    say("You do not own that pet.");
-                    return false;
-                case Store::FeedResult::FullHealth:
-                    say(def->name + " is already at full health.");
-                    return false;
-                case Store::FeedResult::TooWeak:
-                    say("That food is too weak for a level " + petLevel + " pet: it needs a food of level " + petLevel +
-                        " or more.");
-                    return false;
-                case Store::FeedResult::Fed:
-                    break;
-            }
-            if (reply.takeItem)
-                reply.takeItem(item);
-            Settings const& settings = catalog.Config();
-            if (reply.fedRefresh && settings.fedStepSeconds)
-                reply.fedRefresh(petId, settings.fedSeconds / settings.fedStepSeconds + 1,
-                    uint64_t(settings.fedStepSeconds) * 1000);
-            reply.send("pbj", reply.ownedIds ? "pet2" : "pet",
-                PetMessage(catalog, journal, *journal.Pet(petId), reply.now, reply.ownedIds));
-            say(def->name + " is well fed and recovers health for " + std::to_string(settings.fedSeconds) +
-                " seconds.");
-            return true;
+            return FeedPet(catalog, journal, pet ? pet->id : 0, *food, reply);
         }
     }
 
