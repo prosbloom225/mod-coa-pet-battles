@@ -110,6 +110,50 @@ local function StatusIcon(parent)
     return b
 end
 
+local function CooldownNote(cd, left)
+    if left > 0 then return "  |cffff6060(ready in " .. left .. (left == 1 and " round)|r" or " rounds)|r") end
+    if cd > 0 then return "  |cff999999(cooldown " .. cd .. ")|r" end
+    return ""
+end
+
+local function AbilityRows(s, i, pet)   -- { name, tip, cd, left } per slot; the active pet falls back to the per-turn messages of servers without per-pet details
+    local rows = {}
+    for slot = 1, 3 do
+        local a = pet.ab and pet.ab[slot]
+        if a then rows[#rows + 1] = { name = a.name, tip = a.tip, cd = a.cd, left = pet.cdl and pet.cdl[slot] or 0 }
+        elseif not pet.ab and i == S.act[s] then
+            if s == "E" and S.eabil[slot] then local e = S.eabil[slot]; rows[#rows + 1] = { name = e.name, tip = e.tip, cd = e.cd, left = e.cdLeft }
+            elseif s == "P" and S.abil[slot] then local o = S.abil[slot]; rows[#rows + 1] = { name = o.name, tip = o.tip, cd = o.cd, left = S.cd[slot] or 0 } end
+        end
+    end
+    return rows
+end
+
+local function PetTooltip(owner, s, i)   -- the same tooltip for both sides: stats, breed, family matchup and abilities of pet i of side s
+    local pet = S[s][i]; if not pet then return end
+    local active = i == S.act[s]
+    local f = pet.fam or (active and S.info[s])
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM"); GameTooltip:SetText(pet.name .. "  (level " .. pet.lv .. ")", 1, 0.82, 0)
+    if not active then GameTooltip:AddLine("Health " .. pet.hp .. " / " .. pet.max, 1, 1, 1) end
+    if pet.power then
+        GameTooltip:AddLine("Power " .. pet.power .. "   Speed " .. pet.speed .. (pet.breed and ("   Breed " .. pet.breed) or ""), 0.8, 0.8, 0.8)
+    end
+    if f then
+        GameTooltip:AddLine("Family: " .. f.name, 1, 1, 1)
+        if f.strong ~= "" then GameTooltip:AddLine("Hits harder against: " .. f.strong, 0.4, 1, 0.4) end
+        if f.weak ~= "" then GameTooltip:AddLine("Hits weaker against: " .. f.weak, 1, 0.5, 0.4) end
+        if f.hurtBy ~= "" then GameTooltip:AddLine("Takes extra damage from: " .. f.hurtBy, 1, 0.5, 0.4) end
+        if f.resists ~= "" then GameTooltip:AddLine("Takes less damage from: " .. f.resists, 0.4, 1, 0.4) end
+    end
+    local rows = AbilityRows(s, i, pet)
+    if #rows > 0 then GameTooltip:AddLine(" ") end
+    for _, a in ipairs(rows) do
+        GameTooltip:AddLine(a.name .. CooldownNote(a.cd, a.left), 1, 0.82, 0)
+        GameTooltip:AddLine(a.tip, 0.9, 0.9, 0.9, 1)
+    end
+    GameTooltip:Show()
+end
+
 local function Panel(name, isRight)
     local p = CreateFrame("Frame", nil, top)
     p:SetSize(344, 100); p:SetBackdrop(BACKDROP)
@@ -125,33 +169,8 @@ local function Panel(name, isRight)
     else
         p.name:SetPoint("TOPLEFT", p.model, "TOPRIGHT", 10, -6); p.hp:SetPoint("TOPLEFT", p.model, "TOPRIGHT", 8, -30)
     end
-    p:EnableMouse(true)   -- hover the pet panel: family matchup and (enemy) abilities with their cooldowns
-    p:SetScript("OnEnter", function(self)
-        local s = isRight and "E" or "P"; local pet = S[s][S.act[s]]; local f = S.info[s]
-        if not pet then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText(pet.name .. "  (level " .. pet.lv .. ")", 1, 0.82, 0)
-        if pet.power then
-            GameTooltip:AddLine("Power " .. pet.power .. "   Speed " .. pet.speed, 0.8, 0.8, 0.8)
-        end
-        if f then
-            GameTooltip:AddLine("Family: " .. f.name, 1, 1, 1)
-            if f.strong ~= "" then GameTooltip:AddLine("Hits harder against: " .. f.strong, 0.4, 1, 0.4) end
-            if f.weak ~= "" then GameTooltip:AddLine("Hits weaker against: " .. f.weak, 1, 0.5, 0.4) end
-            if f.hurtBy ~= "" then GameTooltip:AddLine("Takes extra damage from: " .. f.hurtBy, 1, 0.5, 0.4) end
-            if f.resists ~= "" then GameTooltip:AddLine("Takes less damage from: " .. f.resists, 0.4, 1, 0.4) end
-        end
-        if s == "E" then
-            GameTooltip:AddLine(" ")
-            for slot = 1, 3 do
-                local a = S.eabil[slot]
-                if a then
-                    GameTooltip:AddLine(a.name .. (a.cdLeft > 0 and ("  |cffff6060(ready in " .. a.cdLeft .. (a.cdLeft == 1 and " round)|r" or " rounds)|r")) or (a.cd > 0 and ("  |cff999999(cooldown " .. a.cd .. ")|r") or "")), 1, 0.82, 0)
-                    GameTooltip:AddLine(a.tip, 0.9, 0.9, 0.9, 1)
-                end
-            end
-        end
-        GameTooltip:Show()
-    end)
+    p:EnableMouse(true)   -- hover the pet panel: the active pet's stats, family matchup and abilities with their cooldowns
+    p:SetScript("OnEnter", function(self) local s = isRight and "E" or "P"; PetTooltip(self, s, S.act[s]) end)
     p:SetScript("OnLeave", function() GameTooltip:Hide() end)
     p.st = {}   -- status icons (buffs / debuffs with turns left), up to 6
     for i = 1, 6 do
@@ -162,6 +181,9 @@ local function Panel(name, isRight)
     p.pips = {}   -- the team's other pets as small status icons below the panel
     for i = 1, 3 do
         local b = CreateFrame("Frame", nil, p); b:SetSize(26, 26)
+        b:EnableMouse(true)   -- hover a team icon: that pet's stats, family matchup and abilities
+        b:SetScript("OnEnter", function(self) PetTooltip(self, isRight and "E" or "P", i) end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b:SetPoint(isRight and "TOPRIGHT" or "TOPLEFT", p, isRight and "BOTTOMRIGHT" or "BOTTOMLEFT", (isRight and -1 or 1) * (8 + (i - 1) * 30), -2)
         b.t = b:CreateTexture(nil, "ARTWORK"); b.t:SetAllPoints()
         b.x = b:CreateTexture(nil, "OVERLAY"); b.x:SetAllPoints(); b.x:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up"); b.x:Hide()
@@ -458,6 +480,32 @@ local function Setup()
         if not pet then return end
         pet.breed, pet.power, pet.speed = BREED[Num(breed)], Num(power), Num(speed)
         Refresh()
+    end)
+    AcoreLib.On("pbt", "pstat", function(p)   -- any pet's breed, power and speed
+        local s, index, breed, power, speed = p:match("^(%a),(%d+),(%d+),(%d+),(%d+)$")
+        local pet = s and S[s] and S[s][Num(index)]
+        if not pet then return end
+        pet.breed, pet.power, pet.speed = BREED[Num(breed)], Num(power), Num(speed)
+        Refresh()
+    end)
+    AcoreLib.On("pbt", "pinfo", function(p)   -- any pet's family matchup
+        local s, index, name, strong, weak, hurtBy, resists = p:match("^(%a),(%d+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+        local pet = s and S[s] and S[s][Num(index)]
+        if pet then pet.fam = { name = name, strong = strong, weak = weak, hurtBy = hurtBy, resists = resists } end
+    end)
+    AcoreLib.On("pbt", "pabil", function(p)   -- any pet's abilities
+        local s, index, slot, icon, name, tip, cd = p:match("^(%a),(%d+),(%d)|([^#]*)#([^#]*)#([^#]*)#(%d+)$")
+        local pet = s and S[s] and S[s][Num(index)]
+        if not pet then return end
+        pet.ab = pet.ab or {}; pet.ab[Num(slot)] = { icon = icon, name = name, tip = tip, cd = Num(cd) }
+    end)
+    AcoreLib.On("pbt", "pcd", function(p)   -- rounds left on every pet's abilities of one side: "c1,c2,c3;c1,c2,c3;..."
+        local s, list = p:match("^(%a)|(.*)$"); if not s or not S[s] then return end
+        local i = 0
+        for c1, c2, c3 in list:gmatch("(%d+),(%d+),(%d+)") do
+            i = i + 1; local pet = S[s][i]
+            if pet then pet.cdl = { Num(c1), Num(c2), Num(c3) } end
+        end
     end)
     AcoreLib.On("pbt", "got", function(p) local q, name = p:match("^(%d),(.+)$"); if name then CollectedFx(name, tonumber(q)) end end)
     AcoreLib.On("pbt", "abil", function(p)

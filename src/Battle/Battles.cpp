@@ -361,6 +361,44 @@ namespace CoAPetBattles::Battle
                     Send("eabil", std::to_string(slot) + "|" + ability->icon + "#" + Protocol::Cap(ability->name, 30) +
                         "#" + Protocol::Cap(ability->tip, 150) + "#" + N(ability->cooldown) + "#" +
                         N(enemy.cd[static_cast<size_t>(slot) - 1]));
+            if (_battles.UsesOwnedIds(_character))
+                SendCooldowns();
+        }
+
+        void SendPetDetails()
+        {
+            for (Side side : { Side::P, Side::E })
+                for (size_t i = 1; i <= _eng.Team(side).size(); ++i)
+                {
+                    Engine::Pet const& pet = _eng.At(side, static_cast<int32_t>(i));
+                    std::string const id = Engine::SideName(side) + "," + std::to_string(i);
+                    Send("pstat", id + "," + std::to_string(pet.breed) + "," + N(std::floor(pet.power + 0.5)) + "," +
+                        N(std::floor(pet.speed + 0.5)));
+                    Engine::FamilyMatchups const info = Engine::FamilyInfo(pet.family);
+                    Send("pinfo", id + "|" + info.name + "|" + info.strong + "|" + info.weak + "|" + info.hurtBy +
+                        "|" + info.resists);
+                    for (int32_t slot = 1; slot <= 3; ++slot)
+                        if (Engine::PetAbility const* ability = pet.Ability(slot))
+                        {
+                            std::string const head = id + "," + std::to_string(slot) + "|" + ability->icon + "#" +
+                                Protocol::Cap(ability->name, 30) + "#";
+                            std::string const cooldown = N(ability->cooldown);
+                            int64_t const room = std::min<int64_t>(150, 240 - static_cast<int64_t>(
+                                ("pbt|pabil|" + head).size() + cooldown.size() + 1));
+                            Send("pabil", head + Protocol::Cap(ability->tip, room) + "#" + cooldown);
+                        }
+                }
+        }
+
+        void SendCooldowns()
+        {
+            for (Side side : { Side::P, Side::E })
+            {
+                std::string left;
+                for (Engine::Pet const& pet : _eng.Team(side))
+                    left += (left.empty() ? "" : ";") + N(pet.cd[0]) + "," + N(pet.cd[1]) + "," + N(pet.cd[2]);
+                Send("pcd", Engine::SideName(side) + "|" + left);
+            }
         }
 
         void SendPet(Side side, int32_t index)
@@ -942,6 +980,8 @@ namespace CoAPetBattles::Battle
                     Send("breed2", std::to_string(i + 1) + "," + std::to_string(enemy.breed) + "," +
                         N(std::floor(enemy.power + 0.5)) + "," + N(std::floor(enemy.speed + 0.5)));
             }
+            if (_battles.UsesOwnedIds(_character))
+                SendPetDetails();
             SendAbilities();
             std::shared_ptr<Session> self = shared_from_this();
             Scheduler& scheduler = _battles.GetScheduler();

@@ -324,3 +324,32 @@ TEST(CoAPetBattlesLifecycle, OwnedJournalReleasesOnlyTheConfirmedWildCopy)
     EXPECT_TRUE(arena.world.Sent("pbj|removed2|" + id));
     EXPECT_TRUE(arena.world.Sent("pbj|team2|2,0," + other + ",0"));
 }
+
+TEST(CoAPetBattlesLifecycle, OwnedIdClientGetsEveryPetsDetailsForTooltips)
+{
+    Arena arena;
+    arena.battles.Message(7, "pbj", "hello2", "");
+    arena.Start();
+    arena.RunFor(3000);
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|turn|go;"));
+    for (std::string const pet : { "P,1", "P,2", "P,3", "E,1" })
+    {
+        EXPECT_TRUE(arena.world.SentStartingWith("pbt|pstat|" + pet + ",")) << pet;
+        EXPECT_TRUE(arena.world.SentStartingWith("pbt|pinfo|" + pet + "|")) << pet;
+        EXPECT_TRUE(arena.world.SentStartingWith("pbt|pabil|" + pet + ",1|")) << pet;
+    }
+    EXPECT_TRUE(arena.world.SentStartingWith("pbt|pcd|P|0,0,0;0,0,0;0,0,0"));
+    EXPECT_TRUE(arena.world.SentStartingWith("pbt|pcd|E|0,0,0"));
+    for (std::string const& line : arena.world.sent)
+        EXPECT_LE(line.size(), 240u) << line;
+}
+
+TEST(CoAPetBattlesLifecycle, SpeciesClientGetsNoPetDetails)
+{
+    Arena arena;
+    arena.Start();
+    arena.RunFor(3000);
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|turn|go;"));
+    for (std::string const action : { "pstat", "pinfo", "pabil", "pcd" })
+        EXPECT_FALSE(arena.world.SentStartingWith("pbt|" + action + "|")) << action;
+}
