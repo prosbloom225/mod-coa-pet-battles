@@ -2,6 +2,7 @@
 #define COA_PET_BATTLE_WILD_WILD_PETS_H
 
 #include "Wild.h"
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -12,6 +13,15 @@ class Player;
 namespace CoAPetBattles::Wild
 {
     class ServerWildWorld;
+
+    enum class Approach
+    {
+        Started,
+        Walking,
+        NoPet,
+        Busy,
+        Unreachable
+    };
 
     class WildPets
     {
@@ -24,12 +34,19 @@ namespace CoAPetBattles::Wild
         bool Select(Player* player, Creature* creature, uint32_t action);
         std::vector<std::string> Describe(Player* player);
         size_t Count();
-        bool ChallengeNearest(Player* player);
+        Approach ChallengeNearest(Player* player);
 
     private:
         WildPets();
         ~WildPets();
+        struct Walk
+        {
+            uint64_t key = 0;
+            uint32_t elapsed = 0;
+        };
+
         Registry* Current();
+        void UpdateWalks(Registry& registry, uint32_t diff);
 
         std::unique_ptr<ServerWildWorld> _world;
         Engine::SeededRng _rng;
@@ -38,6 +55,7 @@ namespace CoAPetBattles::Wild
         std::unique_ptr<Registry> _registry;
         uint32_t _sinceTick = 0;
         uint32_t _sinceBlips = 0;
+        std::map<uint64_t, Walk> _walks;
     };
 }
 

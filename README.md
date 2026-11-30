@@ -120,8 +120,11 @@ numbers are `CoAPetBattles.Wild.*` settings with upstream's values as defaults.
   (Northshire is 10138, not Elwynn's 12) have no wild pets until they are mapped.
 - **Proof**: `tools/pet_data/trace_wild.py` runs upstream's `pb_wild.lua` in a scripted world and records 24 situations
   (`tests/fixtures/wild.txt`); the unit tests replay each one spawn for spawn, roll for roll.
-- **GM commands**: `.petbattle wild` lists the wild pets near you; `.petbattle challenge` challenges the nearest one
-  within reach, the same path as the menu.
+- **Commands**: `.petbattle challenge` (any player) walks the player along a path to the nearest wild pet within
+  `CoAPetBattles.Wild.ChallengeRange` (50) yards and starts the battle through the menu path once in talk range; it
+  refuses while dead, in combat, on a taxi or vehicle, already battling or walking, or without a complete path, and
+  gives up after 20 seconds or if combat starts or the pet leaves. `.petbattle wild` (GM) lists the wild pets near
+  you.
 
 ## The client side (phase 5)
 

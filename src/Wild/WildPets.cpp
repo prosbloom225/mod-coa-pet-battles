@@ -12,6 +12,7 @@
 #include "MotionMaster.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
+#include "PathGenerator.h"
 #include "PetBattleDataStore.h"
 #include "Player.h"
 #include "Protocol/AddonChannel.h"
@@ -27,6 +28,9 @@ namespace CoAPetBattles::Wild
         constexpr uint32_t PeacefulFaction = 35;
         constexpr uint32_t NormalPhase = 1;
         constexpr uint32_t AllPhases = 0x7FFFFFFF;
+        constexpr uint32_t ChallengeWalkPoint = 0xC0A9;
+        constexpr uint32_t ChallengeWalkTimeoutMs = 20000;
+        constexpr uint32_t UnreachablePaths = PATHFIND_NOPATH | PATHFIND_INCOMPLETE | PATHFIND_SHORT;
 
         uint64_t Character(Player const* player)
         {
@@ -37,6 +41,48 @@ namespace CoAPetBattles::Wild
         {
             return ObjectAccessor::FindConnectedPlayer(ObjectGuid::Create<HighGuid::Player>(
                 static_cast<ObjectGuid::LowType>(character)));
+        }
+
+        bool FreeToWalk(Player* player)
+        {
+            return player->IsAlive() && !player->IsInCombat() && !player->IsInFlight() && !player->GetVehicle() &&
+                !sPetBattles->InBattle(player);
+        }
+
+        bool WithinTalkRange(Player const* player, Spot const& at)
+        {
+            float const range = sPetBattleData->Wild().talkRange;
+            return player->GetMapId() == at.map &&
+                player->GetExactDist2dSq(float(at.x), float(at.y)) <= range * range;
+        }
+
+        bool Reachable(Player* player, Spot const& at)
+        {
+            PathGenerator path(player);
+            if (!path.CalculatePath(float(at.x), float(at.y), float(at.z)))
+                return false;
+            PathType const type = path.GetPathType();
+            if (type & UnreachablePaths)
+                return false;
+            return !(type & PATHFIND_SHORTCUT) || (type & PATHFIND_NOT_USING_PATH);
+        }
+
+        bool Walking(Player* player)
+        {
+            return player->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE;
+        }
+
+        void StopWalking(Player* player)
+        {
+            if (!Walking(player))
+                return;
+            player->GetMotionMaster()->Clear();
+            player->StopMoving();
+        }
+
+        void Tell(Player* player, std::string const& text)
+        {
+            ChatHandler(player->GetSession()).SendSysMessage(text);
         }
 
         bool Human(Player const* player)
@@ -347,6 +393,7 @@ namespace CoAPetBattles::Wild
         Registry* registry = Current();
         if (!registry)
             return;
+        UpdateWalks(*registry, diff);
         WildSettings const& settings = sPetBattleData->Wild();
         if (!settings.enabled)
         {
@@ -371,6 +418,7 @@ namespace CoAPetBattles::Wild
 
     void WildPets::Shutdown()
     {
+        _walks.clear();
         if (_registry)
             _registry->EndAll();
     }
@@ -406,17 +454,54 @@ namespace CoAPetBattles::Wild
         return registry ? registry->Describe(Character(player)) : std::vector<std::string>();
     }
 
-    bool WildPets::ChallengeNearest(Player* player)
+    Approach WildPets::ChallengeNearest(Player* player)
     {
         Registry* registry = Current();
-        std::optional<uint64_t> const key =
-            registry ? registry->Nearest(Character(player), registry->Config().spacing) : std::nullopt;
+        if (!registry || !sPetBattleData->Wild().enabled)
+            return Approach::NoPet;
+        uint64_t const character = Character(player);
+        if (!FreeToWalk(player) || _walks.count(character))
+            return Approach::Busy;
+        std::optional<uint64_t> const key = registry->Nearest(character, sPetBattleData->Wild().challengeRange);
         std::optional<Spot> const at = key ? registry->Location(*key) : std::nullopt;
         if (!at)
-            return false;
-        player->NearTeleportTo(float(at->x), float(at->y), float(at->z), player->GetOrientation());
-        registry->Select(Character(player), *key, 1, at->x, at->y);
-        return true;
+            return Approach::NoPet;
+        if (WithinTalkRange(player, *at))
+        {
+            registry->Select(character, *key, 1, player->GetPositionX(), player->GetPositionY());
+            return Approach::Started;
+        }
+        if (!Reachable(player, *at))
+            return Approach::Unreachable;
+        player->GetMotionMaster()->MovePoint(ChallengeWalkPoint, float(at->x), float(at->y), float(at->z));
+        _walks[character] = { *key, 0 };
+        return Approach::Walking;
+    }
+
+    void WildPets::UpdateWalks(Registry& registry, uint32_t diff)
+    {
+        for (auto walk = _walks.begin(); walk != _walks.end();)
+        {
+            Player* player = Find(walk->first);
+            walk->second.elapsed += diff;
+            std::optional<Spot> const at =
+                registry.IsWild(walk->second.key) ? registry.Location(walk->second.key) : std::nullopt;
+            bool const free = player && player->IsInWorld() && FreeToWalk(player);
+            if (free && at && Walking(player) && walk->second.elapsed < ChallengeWalkTimeoutMs)
+            {
+                ++walk;
+                continue;
+            }
+            if (player)
+            {
+                StopWalking(player);
+                if (free && at && WithinTalkRange(player, *at))
+                    registry.Select(walk->first, walk->second.key, 1, player->GetPositionX(), player->GetPositionY());
+                else if (player->IsInWorld())
+                    Tell(player, "You could not reach the wild pet.");
+            }
+            walk = _walks.erase(walk);
+        }
     }
 
     size_t WildPets::Count()

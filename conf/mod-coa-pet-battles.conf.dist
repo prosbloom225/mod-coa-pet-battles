@@ -51,6 +51,9 @@ CoAPetBattles.Wild.RescanIdleSeconds = 45
 # Players challenge one wild pet at a time within TalkRange yards.
 CoAPetBattles.Wild.TalkRange = 12
 
+# .petbattle challenge walks the player to the nearest wild pet within ChallengeRange yards and starts the battle.
+CoAPetBattles.Wild.ChallengeRange = 50
+
 # Placement: a random spot SpotMin to SpotMax yards from the seeding creature on ground within MaxHeightDifference
 # yards of its height, up to Tries attempts, otherwise FallbackDistance yards away. Wild pets wander Wander yards.
 CoAPetBattles.Wild.SpotMin = 5

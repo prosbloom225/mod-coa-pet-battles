@@ -89,7 +89,7 @@ namespace
                 { "wild", HandleWild, SEC_GAMEMASTER, Console::No },
                 { "follower", HandleFollower, SEC_GAMEMASTER, Console::No },
                 { "ally", HandleAlly, SEC_GAMEMASTER, Console::No },
-                { "challenge", HandleChallenge, SEC_GAMEMASTER, Console::No },
+                { "challenge", HandleChallenge, SEC_PLAYER, Console::No },
                 { "boss", HandleBoss, SEC_GAMEMASTER, Console::No },
                 { "bosschallenge", HandleBossChallenge, SEC_GAMEMASTER, Console::No },
                 { "bossvictories", HandleBossVictories, SEC_GAMEMASTER, Console::No },
@@ -390,12 +390,25 @@ namespace
             Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
             if (!player)
                 return false;
-            if (!sWildPets->ChallengeNearest(player))
+            switch (sWildPets->ChallengeNearest(player))
             {
-                handler->SendErrorMessage("no wild pet near you", false);
-                return false;
+                case CoAPetBattles::Wild::Approach::Started:
+                    return true;
+                case CoAPetBattles::Wild::Approach::Walking:
+                    handler->SendSysMessage("Walking to the nearest wild pet.");
+                    return true;
+                case CoAPetBattles::Wild::Approach::Busy:
+                    handler->SendErrorMessage("You cannot challenge a wild pet right now.", false);
+                    return false;
+                case CoAPetBattles::Wild::Approach::Unreachable:
+                    handler->SendErrorMessage("You cannot reach the nearest wild pet.", false);
+                    return false;
+                case CoAPetBattles::Wild::Approach::NoPet:
+                    break;
             }
-            return true;
+            handler->SendErrorMessage("No wild pet within " +
+                std::to_string(static_cast<int>(sPetBattleData->Wild().challengeRange)) + " yards.", false);
+            return false;
         }
 
         static bool HandleBoss(ChatHandler* handler)

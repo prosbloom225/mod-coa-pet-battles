@@ -201,6 +201,7 @@ namespace CoAPetBattles
             wild.moveRescan = Distance("MoveRescan", wild.moveRescan);
             wild.rescanIdleSeconds = Whole("RescanIdleSeconds", wild.rescanIdleSeconds);
             wild.talkRange = Distance("TalkRange", wild.talkRange);
+            wild.challengeRange = Distance("ChallengeRange", wild.challengeRange);
             wild.spotMin = Distance("SpotMin", wild.spotMin);
             wild.spotMax = Distance("SpotMax", wild.spotMax);
             wild.maxHeightDifference = Distance("MaxHeightDifference", wild.maxHeightDifference);
