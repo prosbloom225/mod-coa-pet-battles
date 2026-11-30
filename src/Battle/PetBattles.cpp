@@ -415,9 +415,20 @@ namespace CoAPetBattles::Battle
 
         void WildVictory(uint64_t character) override
         {
-            Player* player = Find(character);
-            if (!player || !player->IsInWorld() ||
-                player->GetLevel() >= sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL) ||
+            Player* winner = Find(character);
+            if (!winner || !winner->IsInWorld())
+                return;
+            RewardWildVictory(winner);
+            if (Group* group = winner->GetGroup())
+                for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+                    if (Player* member = ref->GetSource())
+                        if (member != winner && member->IsInWorld() && member->IsAtGroupRewardDistance(winner))
+                            RewardWildVictory(member);
+        }
+
+        static void RewardWildVictory(Player* player)
+        {
+            if (player->GetLevel() >= sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL) ||
                 sScriptMgr->OnPlayerShouldBeRewardedWithMoneyInsteadOfExp(player))
                 return;
             uint8 level = player->GetLevel();
