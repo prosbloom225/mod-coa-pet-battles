@@ -158,7 +158,7 @@ namespace
     std::shared_ptr<Engine::Catalog const> const& ReplayCatalog()
     {
         static std::shared_ptr<Engine::Catalog const> const catalog =
-            std::make_shared<Engine::Catalog const>(Data(), Settings());
+            std::make_shared<Engine::Catalog const>(Data(), Fixtures::UpstreamSettings());
         return catalog;
     }
 

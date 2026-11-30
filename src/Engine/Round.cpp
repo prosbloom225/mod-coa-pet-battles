@@ -476,6 +476,7 @@ namespace CoAPetBattles::Engine
             std::set<double> cstate;
             double h29 = 0;
             double h100 = 0;
+            int32_t splash = 0;
             bool weatherSeen = false;
         };
 
@@ -493,6 +494,71 @@ namespace CoAPetBattles::Engine
         bool Targetable(Context& X)
         {
             return X.tgt.hp > 0 && Mod(&X.b, X.tgt, "untargettable") == 0;
+        }
+
+        void BenchHit(Context& X, int32_t index, double points)
+        {
+            Side const o2 = Other(X.s);
+            Pet& q = X.b.At(o2, index);
+            double const d = MagicCap(q, Dmg(X.b, X.pet, q, points));
+            q.hp = std::max(0.0, q.hp - d);
+            Event e = MakeEvent("dmg");
+            SetSide(e, "side", X.s);
+            SetNumber(e, "idx", X.idx);
+            SetSide(e, "tside", o2);
+            SetNumber(e, "tidx", index);
+            SetNumber(e, "dmg", d);
+            SetNumber(e, "hp", q.hp);
+            SetNumber(e, "max", q.max);
+            SetNumber(e, "slot", X.slot);
+            SetFlag(e, "bench", true);
+            SetFlag(e, "more", true);
+            X.ev.push_back(e);
+            if (q.hp <= 0)
+            {
+                Faint(X.b, X.ev, o2, index);
+                SetFlag(X.ev.back(), "bench", true);
+            }
+        }
+
+        int32_t ActiveSplashOrder(Turn const& turn)
+        {
+            int32_t order = 0;
+            int32_t best = 0;
+            double most = -1;
+            for (Fx const& fx : turn.fx)
+            {
+                if (fx.prop != 24)
+                    continue;
+                if (fx.p[0] > most)
+                {
+                    most = fx.p[0];
+                    best = order;
+                }
+                ++order;
+            }
+            return best;
+        }
+
+        Flow Splash(Context& X, Fx const& f)
+        {
+            int32_t const order = X.splash++;
+            int32_t const active = ActiveSplashOrder(X.turn);
+            if (order == active)
+            {
+                X.landed = Hit(X.b, X.ev, X.s, X.pet, f.p[0], f.p[1], X.slot, false) || X.landed;
+                return Flow::Next;
+            }
+            if (X.pet.hp <= 0)
+                return Flow::Next;
+            size_t const wanted = static_cast<size_t>(order < active ? order : order - 1);
+            std::vector<int32_t> backline;
+            for (size_t i = 0; i < X.b.Team(X.o).size(); ++i)
+                if (static_cast<int32_t>(i + 1) != X.b.Active(X.o))
+                    backline.push_back(static_cast<int32_t>(i + 1));
+            if (wanted < backline.size() && X.b.At(X.o, backline[wanted]).hp > 0)
+                BenchHit(X, backline[wanted], f.p[0]);
+            return Flow::Next;
         }
 
         Flow FX00(Context& X, Fx const& f)
@@ -518,6 +584,8 @@ namespace CoAPetBattles::Engine
                 return Flow::Next;
             }
             X.done = X.done + 1;
+            if (X.ab.backline && f.prop == 24)
+                return Splash(X, f);
             double const acc = (f.prop == 96 && HasState(&X.b, X.tgt, p[3])) ? 100 : p[1];
             X.landed = Hit(X.b, X.ev, X.s, X.pet, p[0], acc, X.slot, X.done < X.hits) || X.landed;
             if (X.landed && X.tgt.hp <= 0)
@@ -815,27 +883,7 @@ namespace CoAPetBattles::Engine
                 {
                     k = k + 1;
                     if (k == X.h29)
-                    {
-                        double const d = MagicCap(q, Dmg(X.b, X.pet, q, f.p[0]));
-                        q.hp = std::max(0.0, q.hp - d);
-                        Event e = MakeEvent("dmg");
-                        SetSide(e, "side", X.s);
-                        SetNumber(e, "idx", X.idx);
-                        SetSide(e, "tside", o2);
-                        SetNumber(e, "tidx", index);
-                        SetNumber(e, "dmg", d);
-                        SetNumber(e, "hp", q.hp);
-                        SetNumber(e, "max", q.max);
-                        SetNumber(e, "slot", X.slot);
-                        SetFlag(e, "bench", true);
-                        SetFlag(e, "more", true);
-                        X.ev.push_back(e);
-                        if (q.hp <= 0)
-                        {
-                            Faint(X.b, X.ev, o2, index);
-                            SetFlag(X.ev.back(), "bench", true);
-                        }
-                    }
+                        BenchHit(X, index, f.p[0]);
                 }
             }
             return Flow::Next;

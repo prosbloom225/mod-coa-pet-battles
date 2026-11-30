@@ -28,6 +28,7 @@ namespace CoAPetBattles::Engine
             ability.procs.clear();
         }
         ability.priority = view.goesFirst;
+        ability.backline = def.backline;
         if (view.visualSpell)
             ability.vis = static_cast<double>(view.visualSpell);
         ability.ranged = view.ranged;

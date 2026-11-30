@@ -141,7 +141,7 @@ namespace
     std::shared_ptr<Engine::Catalog const> const& WildCatalog()
     {
         static std::shared_ptr<Engine::Catalog const> const catalog =
-            std::make_shared<Engine::Catalog const>(Fixture().data, Settings());
+            std::make_shared<Engine::Catalog const>(Fixture().data, Fixtures::UpstreamSettings());
         return catalog;
     }
 

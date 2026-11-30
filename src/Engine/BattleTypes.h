@@ -26,6 +26,7 @@ namespace CoAPetBattles::Engine
         std::vector<Turn> turns;
         std::vector<Turn> procs;
         bool priority = false;
+        bool backline = false;
         std::optional<double> vis;
         bool ranged = false;
         std::optional<std::string> vmode;

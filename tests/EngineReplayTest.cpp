@@ -15,7 +15,7 @@ namespace
     Catalog const& ReplayCatalog()
     {
         static DataSet const data = Fixtures::LoadData();
-        static Catalog const catalog(data, Settings());
+        static Catalog const catalog(data, Fixtures::UpstreamSettings());
         return catalog;
     }
 

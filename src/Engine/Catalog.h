@@ -34,6 +34,7 @@ namespace CoAPetBattles::Engine
         double family = 0;
         double cooldown = 0;
         std::string text;
+        bool backline = false;
         std::vector<Turn> turns;
         std::vector<Turn> main;
     };

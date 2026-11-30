@@ -15,7 +15,8 @@ namespace CoAPetBattles::Engine
     {
         for (auto const& [id, ability] : data.abilities)
             _abilities[id] = { id, ability.name, static_cast<double>(ability.family),
-                static_cast<double>(ability.cooldown), ability.description, {}, {} };
+                static_cast<double>(ability.cooldown), ability.description,
+                settings.backlineDamage && ability.description.find("backline") != std::string::npos, {}, {} };
 
         std::map<std::pair<uint32_t, uint8_t>, size_t> turnIndex;
         std::vector<AbilityTurn> turns = data.turns;

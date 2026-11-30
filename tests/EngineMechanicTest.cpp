@@ -21,6 +21,7 @@ namespace
     constexpr uint32_t BurnTick = 900041;
     constexpr uint32_t Blaze = 900042;
     constexpr uint32_t BlazeAura = 900043;
+    constexpr uint32_t Tantrum = 900050;
 
     class ConstantRng : public Rng
     {
@@ -34,9 +35,9 @@ namespace
     };
 
     void AddAbility(DataSet& data, uint32_t id, std::string const& name, int8_t family,
-        std::vector<std::vector<CoAPetBattles::AbilityEffect>> const& turns)
+        std::vector<std::vector<CoAPetBattles::AbilityEffect>> const& turns, std::string const& text = "")
     {
-        data.abilities[id] = { id, name, family, 0, "", 0 };
+        data.abilities[id] = { id, name, family, 0, text, 0 };
         for (size_t t = 0; t < turns.size(); ++t)
         {
             data.turns.push_back({ id, static_cast<uint8_t>(t + 1), 0, 255 });
@@ -76,6 +77,9 @@ namespace
                 Effect(54, { 1, 100, 4, 0, 0, 0 }, BurnTick) } });
             AddAbility(d, DoubleLock, "Double Lock", 7, { { Effect(129, { 3, 0, 0, 0, 0, 0 }),
                 Effect(129, { 5, 0, 0, 0, 0, 0 }) } });
+            AddAbility(d, Tantrum, "Tantrum", 9, { { Effect(24, { 7, 100, 0, 0, 0, 0 }),
+                Effect(24, { 7, 100, 0, 0, 0, 0 }), Effect(24, { 14, 100, 0, 0, 0, 0 }) } },
+                "Deals damage to the enemy and half that damage to their backline pets.");
             d.auraStates.push_back({ StunAura, "Mechanic_IsStunned", 1 });
             d.auraStates.push_back({ DodgeAura, "Stat_Dodge", 50 });
             d.auraStates.push_back({ StormAura, "Mod_PetTypeDamageDealtPercent", 25 });
@@ -96,6 +100,7 @@ namespace
         ability.text = def.text;
         ability.family = def.family;
         ability.cooldown = def.cooldown;
+        ability.backline = def.backline;
         for (Turn const& turn : def.turns)
             (turn.event == 255 ? ability.turns : ability.procs).push_back(turn);
         return ability;
@@ -541,4 +546,92 @@ TEST(CoAPetBattlesMechanics, AuraHitsNameTheirAuraVisual)
     ASSERT_TRUE(hit.has_value());
     ASSERT_EQ(hit->log.count("vis"), 1u);
     EXPECT_EQ(std::get<double>(hit->log.at("vis")), BlazeVisual);
+}
+
+namespace
+{
+    constexpr uint32_t ArcaneExplosion = 299;
+
+    std::vector<Event> HitsOn(std::vector<Event> const& events, int32_t index)
+    {
+        std::vector<Event> hits;
+        for (Event const& event : events)
+            if (event.kind == "dmg" && event.Text("tside") == "E" && event.Number("tidx") == index)
+                hits.push_back(event);
+        return hits;
+    }
+
+    Battle BacklineBattle(Rng& rng, uint32_t ability, std::array<double, 3> const& enemyHp)
+    {
+        return Battle(MechanicCatalog(), { MakePet(ability, "Magic") },
+            { Stunned(MakePet(Strike, "Critter", enemyHp[0])), MakePet(Strike, "Critter", enemyHp[1]),
+                MakePet(Strike, "Critter", enemyHp[2]) }, rng);
+    }
+}
+
+TEST(CoAPetBattlesMechanics, BacklineAbilityHitsTheActivePetOnceAndEachBacklinePet)
+{
+    ConstantRng rng(100);
+    Battle battle = BacklineBattle(rng, ArcaneExplosion, { 1000, 1000, 1000 });
+    RoundResult const result = Round(battle, "A1", "A1");
+    std::vector<Event> const active = HitsOn(result.events, 1);
+    std::vector<Event> const second = HitsOn(result.events, 2);
+    std::vector<Event> const third = HitsOn(result.events, 3);
+    ASSERT_EQ(active.size(), 1u);
+    ASSERT_EQ(second.size(), 1u);
+    ASSERT_EQ(third.size(), 1u);
+    EXPECT_FALSE(active[0].Flag("more"));
+    EXPECT_TRUE(second[0].Flag("bench"));
+    EXPECT_TRUE(third[0].Flag("bench"));
+    EXPECT_GT(active[0].Number("dmg"), second[0].Number("dmg"));
+    EXPECT_EQ(second[0].Number("dmg"), third[0].Number("dmg"));
+    EXPECT_EQ(battle.At(Side::E, 1).hp, 1000 - active[0].Number("dmg"));
+    EXPECT_EQ(battle.At(Side::E, 2).hp, 1000 - second[0].Number("dmg"));
+    EXPECT_EQ(battle.At(Side::E, 3).hp, 1000 - third[0].Number("dmg"));
+}
+
+TEST(CoAPetBattlesMechanics, BacklineHitsLandWhenTheActivePetDies)
+{
+    ConstantRng rng(100);
+    Battle battle = BacklineBattle(rng, ArcaneExplosion, { 1, 1000, 1000 });
+    RoundResult const result = Round(battle, "A1", "A1");
+    EXPECT_EQ(battle.At(Side::E, 1).hp, 0);
+    EXPECT_EQ(HitsOn(result.events, 2).size(), 1u);
+    EXPECT_EQ(HitsOn(result.events, 3).size(), 1u);
+    EXPECT_LT(battle.At(Side::E, 2).hp, 1000);
+    EXPECT_LT(battle.At(Side::E, 3).hp, 1000);
+}
+
+TEST(CoAPetBattlesMechanics, DeadBacklinePetsShareIsSkipped)
+{
+    ConstantRng rng(100);
+    Battle battle = BacklineBattle(rng, ArcaneExplosion, { 1000, 0, 1000 });
+    RoundResult const result = Round(battle, "A1", "A1");
+    EXPECT_EQ(HitsOn(result.events, 1).size(), 1u);
+    EXPECT_TRUE(HitsOn(result.events, 2).empty());
+    EXPECT_EQ(HitsOn(result.events, 3).size(), 1u);
+}
+
+TEST(CoAPetBattlesMechanics, LargestBacklineEffectHitsTheActivePet)
+{
+    ConstantRng rng(100);
+    Battle battle = BacklineBattle(rng, Tantrum, { 1000, 1000, 1000 });
+    RoundResult const result = Round(battle, "A1", "A1");
+    std::vector<Event> const active = HitsOn(result.events, 1);
+    std::vector<Event> const second = HitsOn(result.events, 2);
+    std::vector<Event> const third = HitsOn(result.events, 3);
+    ASSERT_EQ(active.size(), 1u);
+    ASSERT_EQ(second.size(), 1u);
+    ASSERT_EQ(third.size(), 1u);
+    EXPECT_GT(active[0].Number("dmg"), second[0].Number("dmg"));
+    EXPECT_EQ(second[0].Number("dmg"), third[0].Number("dmg"));
+}
+
+TEST(CoAPetBattlesMechanics, UpstreamSettingsKeepBacklineEffectsOnTheActivePet)
+{
+    DataSet const data = Fixtures::LoadData();
+    Catalog const upstream(data, Fixtures::UpstreamSettings());
+    EXPECT_TRUE(MechanicCatalog().Ability(ArcaneExplosion)->backline);
+    EXPECT_FALSE(upstream.Ability(ArcaneExplosion)->backline);
+    EXPECT_FALSE(MechanicCatalog().Ability(Strike)->backline);
 }

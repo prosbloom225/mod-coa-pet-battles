@@ -69,6 +69,13 @@ namespace CoAPetBattles::Fixtures
     DataSet LoadData();
     void AddFixture(DataSet& data, std::string const& name);
     std::vector<TraceBattle> LoadTraces();
+
+    inline Settings UpstreamSettings()
+    {
+        Settings settings;
+        settings.backlineDamage = false;
+        return settings;
+    }
 }
 
 #endif
