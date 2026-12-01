@@ -47,6 +47,7 @@ namespace CoAPetBattles::Ally
         double dps = 0;
         double healPerPoint = 0;
         std::optional<uint64_t> target;
+        AllyRuneMods runes;
     };
 
     class Registry

@@ -32,6 +32,7 @@ namespace CoAPetBattles::Ally
         status.dps = PetDps(_settings, status.itemLevel) * factor;
         status.healPerPoint = HealPerPoint(_settings, status.itemLevel) * factor;
         status.target = _world.Target(character);
+        status.runes = _world.Runes(character);
         return status;
     }
 

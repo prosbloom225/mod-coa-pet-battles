@@ -387,6 +387,9 @@ namespace
             handler->SendSysMessage(Acore::StringFormat("Ally: {} ilvl {:.1f} dps {:.0f} heal/point {:.2f} target {}",
                 species ? std::to_string(species) : std::string("none"), status.itemLevel, status.dps,
                 status.healPerPoint, status.target ? ObjectGuid(*status.target).ToString() : std::string("none")));
+            handler->SendSysMessage(Acore::StringFormat("Ally runes: power x{:.2f} speed x{:.2f} health x{:.2f} "
+                "crit +{:.1f} crit damage +{:.1f} accuracy +{:.1f}", status.runes.powerRatio, status.runes.speedRatio,
+                status.runes.healthRatio, status.runes.critChance, status.runes.critDamage, status.runes.accuracy));
             return true;
         }
 
@@ -498,7 +501,8 @@ namespace
             return true;
         }
 
-        static bool HandleRuneGrant(ChatHandler* handler, uint8 set, uint8 slot, uint8 grade, Optional<uint8> level)
+        static bool HandleRuneGrant(ChatHandler* handler, uint8 set, uint8 slot, uint8 grade, Optional<uint8> level,
+            Optional<uint8> main)
         {
             Player* player = handler->getSelectedPlayerOrSelf();
             CoAPetBattles::Store::RuneCollection* runes = sPetRunes->For(player);
@@ -507,8 +511,8 @@ namespace
             if (!runes || !data.sets.contains(set) || mains == data.slotMains.end() || mains->second.empty() ||
                 grade < 1 || grade > CoAPetBattles::Engine::RuneGradeCount)
             {
-                handler->SendErrorMessage("Usage: .petbattle runegrant <set 1-23> <slot 1-6> <grade 1-6> [level]",
-                    false);
+                handler->SendErrorMessage("Usage: .petbattle runegrant <set 1-23> <slot 1-6> <grade 1-6> [level] "
+                    "[main stat 1-11]", false);
                 return false;
             }
             static CoAPetBattles::Engine::SeededRng rng(std::random_device {}());
@@ -517,6 +521,9 @@ namespace
             rune.slot = slot;
             rune.grade = grade;
             rune.main = mains->second.front();
+            if (main && std::find(mains->second.begin(), mains->second.end(),
+                CoAPetBattles::Engine::RuneStat(*main)) != mains->second.end())
+                rune.main = CoAPetBattles::Engine::RuneStat(*main);
             while (rune.level < std::min<uint8>(level.value_or(0), CoAPetBattles::Engine::RuneMaxLevel) &&
                 CoAPetBattles::Engine::PowerUpOnce(data, rune, rng))
             {

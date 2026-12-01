@@ -299,3 +299,14 @@ TEST(CoAPetBattlesAllyDirector, AllyRuneModsRefreshOnlyWhenIdle)
     arena.Rounds(1);
     EXPECT_EQ(arena.world.Amounts('S').back(), Hit(20, 7500));
 }
+
+TEST(CoAPetBattlesAllyDirector, AllyStatusReportsRuneMods)
+{
+    Arena arena;
+    arena.world.runes.powerRatio = 1.75;
+    arena.world.runes.critChance = 4.5;
+    AllyStatus const status = arena.allies.Status(Owner);
+    EXPECT_DOUBLE_EQ(status.runes.powerRatio, 1.75);
+    EXPECT_DOUBLE_EQ(status.runes.critChance, 4.5);
+    EXPECT_DOUBLE_EQ(status.runes.speedRatio, 1);
+}
