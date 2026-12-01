@@ -179,6 +179,40 @@ namespace CoAPetBattles
                     report.errors.push_back(Text({ name, ": damage multiplier must be positive" }));
             }
         }
+
+        void CheckRunes(Engine::RuneData const& runes, Report& report)
+        {
+            if (runes.Empty())
+                return;
+            for (uint8_t stat = 1; stat <= Engine::RuneStatCount; ++stat)
+                for (uint8_t grade = 1; grade <= Engine::RuneGradeCount; ++grade)
+                {
+                    std::pair<Engine::RuneStat, uint8_t> const key { Engine::RuneStat(stat), grade };
+                    std::string const name = Text({ "stat ", Id(stat), " grade ", Id(grade) });
+                    if (!runes.main.contains(key))
+                        report.errors.push_back(Text({ "rune main curve missing for ", name }));
+                    auto const sub = runes.sub.find(key);
+                    if (sub == runes.sub.end())
+                        report.errors.push_back(Text({ "rune substat range missing for ", name }));
+                    else if (sub->second.min < 1 || sub->second.min > sub->second.max)
+                        report.errors.push_back(Text({ "rune substat range invalid for ", name }));
+                }
+            for (uint8_t slot = 1; slot <= Engine::RuneSlotCount; ++slot)
+            {
+                auto const mains = runes.slotMains.find(slot);
+                if (mains == runes.slotMains.end() || mains->second.empty())
+                    report.errors.push_back(Text({ "rune slot ", Id(slot), " has no main stats" }));
+            }
+            for (auto const& [id, set] : runes.sets)
+                if (set.pieces != 1 && set.pieces != 2 && set.pieces != 4)
+                    report.errors.push_back(Text({ "rune set ", Id(id), " needs 1, 2 or 4 pieces" }));
+            if (runes.bands.empty())
+                report.errors.push_back("rune drop bands missing");
+            for (Engine::RuneDropBand const& band : runes.bands)
+                if (band.minGrade < 1 || band.minGrade > band.maxGrade || band.maxGrade > Engine::RuneGradeCount ||
+                    band.minLevel > band.maxLevel)
+                    report.errors.push_back(Text({ "rune drop band from level ", Id(band.minLevel), " is invalid" }));
+        }
     }
 
     uint32_t StandInEntry(DataSet const& data, uint32_t species)
@@ -217,6 +251,7 @@ namespace CoAPetBattles
         CheckPresentations(data, report);
         CheckWorldReferences(data, report, creatureTemplateExists);
         CheckBosses(data, report);
+        CheckRunes(data.runes, report);
         for (auto const& [entry, breeds] : data.breeds)
         {
             auto const species = data.species.find(entry);
@@ -261,6 +296,27 @@ namespace CoAPetBattles
         if (count != weights.size() || sum == 0)
             return std::nullopt;
         return weights;
+    }
+
+    std::optional<std::array<uint32_t, 6>> ParseGradeList(std::string const& text)
+    {
+        std::istringstream stream(text);
+        std::array<uint32_t, 6> values {};
+        std::string token;
+        size_t count = 0;
+        while (stream >> token)
+        {
+            if (count == values.size())
+                return std::nullopt;
+            uint32_t value = 0;
+            auto const [end, error] = std::from_chars(token.data(), token.data() + token.size(), value);
+            if (error != std::errc() || end != token.data() + token.size())
+                return std::nullopt;
+            values[count++] = value;
+        }
+        if (count != values.size())
+            return std::nullopt;
+        return values;
     }
 
     std::optional<double> ParseDecimal(std::string const& text)

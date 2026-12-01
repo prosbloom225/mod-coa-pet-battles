@@ -1,6 +1,7 @@
 #ifndef COA_PET_BATTLE_DATA_H
 #define COA_PET_BATTLE_DATA_H
 
+#include "Engine/RuneTypes.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -201,6 +202,7 @@ namespace CoAPetBattles
         std::vector<AuraState> auraStates;
         std::vector<ZoneSpecies> zoneSpecies;
         std::vector<Presentation> presentations;
+        Engine::RuneData runes;
     };
 
     struct Report
@@ -282,6 +284,7 @@ namespace CoAPetBattles
     uint8_t PetLevel(DataSet const& data, uint8_t maxLevel, uint32_t mobLevel, uint32_t zone);
     Report Validate(DataSet const& data, std::function<bool(uint32_t)> const& creatureTemplateExists);
     std::optional<std::array<uint32_t, 4>> ParseQualityWeights(std::string const& text);
+    std::optional<std::array<uint32_t, 6>> ParseGradeList(std::string const& text);
     std::optional<double> ParseDecimal(std::string const& text);
     std::string DecimalText(double value);
 }

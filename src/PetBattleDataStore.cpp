@@ -149,6 +149,41 @@ namespace CoAPetBattles
                     row.damageMultiplier = f[6].Get<float>();
                 data.bosses[row.bossEntry] = row;
             });
+            ReadRows("SELECT `stat`, `grade`, `base`, `increment`, `max` FROM `coa_pet_rune_main`", [&data](Field* f)
+            {
+                data.runes.main[{ Engine::RuneStat(f[0].Get<uint8>()), f[1].Get<uint8>() }] = {
+                    f[2].Get<float>(), f[3].Get<float>(), int32_t(f[4].Get<uint32>()) };
+            });
+            ReadRows("SELECT `stat`, `grade`, `roll_min`, `roll_max` FROM `coa_pet_rune_sub`", [&data](Field* f)
+            {
+                data.runes.sub[{ Engine::RuneStat(f[0].Get<uint8>()), f[1].Get<uint8>() }] = {
+                    int32_t(f[2].Get<uint32>()), int32_t(f[3].Get<uint32>()) };
+            });
+            ReadRows("SELECT `slot`, `stat` FROM `coa_pet_rune_slot` ORDER BY `slot`, `stat`", [&data](Field* f)
+            {
+                data.runes.slotMains[f[0].Get<uint8>()].push_back(Engine::RuneStat(f[1].Get<uint8>()));
+            });
+            ReadRows("SELECT `id`, `name`, `pieces`, `effect`, `value`, `chance`, `rounds`, `pool` "
+                "FROM `coa_pet_rune_set`", [&data](Field* f)
+            {
+                Engine::RuneSetDef set;
+                set.id = f[0].Get<uint8>();
+                set.name = f[1].Get<std::string>();
+                set.pieces = f[2].Get<uint8>();
+                set.effect = f[3].Get<std::string>();
+                set.value = f[4].Get<float>();
+                set.chance = f[5].Get<float>();
+                set.rounds = f[6].Get<uint8>();
+                set.pool = f[7].Get<std::string>();
+                data.runes.sets[set.id] = set;
+            });
+            ReadRows("SELECT `min_level`, `max_level`, `boss`, `min_grade`, `max_grade`, `w_normal`, `w_magic`, "
+                "`w_rare`, `w_hero`, `w_legend` FROM `coa_pet_rune_drop` ORDER BY `boss`, `min_level`", [&data](Field* f)
+            {
+                data.runes.bands.push_back({ f[0].Get<uint8>(), f[1].Get<uint8>(), f[2].Get<uint8>() != 0,
+                    f[3].Get<uint8>(), f[4].Get<uint8>(), { f[5].Get<uint32>(), f[6].Get<uint32>(), f[7].Get<uint32>(),
+                    f[8].Get<uint32>(), f[9].Get<uint32>() } });
+            });
             return data;
         }
 
@@ -262,6 +297,63 @@ namespace CoAPetBattles
             }
             return ally;
         }
+
+        double RuneDecimal(std::string const& name, double fallback)
+        {
+            return ReadDecimal("CoAPetBattles.Runes." + name, fallback);
+        }
+
+        uint32_t RuneWhole(std::string const& name, uint32_t fallback)
+        {
+            return sConfigMgr->GetOption<uint32>("CoAPetBattles.Runes." + name, fallback);
+        }
+
+        std::array<uint32_t, 6> RuneGradeList(std::string const& name, std::array<uint32_t, 6> const& fallback)
+        {
+            std::string const text = sConfigMgr->GetOption<std::string>("CoAPetBattles.Runes." + name, "");
+            if (text.empty())
+                return fallback;
+            if (std::optional<std::array<uint32_t, 6>> parsed = ParseGradeList(text))
+                return *parsed;
+            LOG_ERROR("server.loading", "CoAPetBattles.Runes.{} '{}' is not six whole numbers; using defaults", name,
+                text);
+            return fallback;
+        }
+
+        Engine::RuneSettings ReadRunes()
+        {
+            Engine::RuneSettings runes;
+            runes.k = RuneDecimal("Scale", runes.k);
+            runes.swHp = RuneDecimal("ReferenceMonsterHp", runes.swHp);
+            runes.swAtk = RuneDecimal("ReferenceMonsterAtk", runes.swAtk);
+            runes.swDef = RuneDecimal("ReferenceMonsterDef", runes.swDef);
+            runes.swSpd = RuneDecimal("ReferenceMonsterSpd", runes.swSpd);
+            runes.petHealth = RuneDecimal("ReferencePetHealth", runes.petHealth);
+            runes.petPower = RuneDecimal("ReferencePetPower", runes.petPower);
+            runes.petSpeed = RuneDecimal("ReferencePetSpeed", runes.petSpeed);
+            runes.costBase = RuneGradeList("CostBase", runes.costBase);
+            runes.sellToken = RuneGradeList("SellToken", runes.sellToken);
+            runes.sellPercent = std::min<uint32_t>(100, RuneWhole("SellPercent", runes.sellPercent));
+            runes.rodItem = RuneWhole("RodItem", runes.rodItem);
+            runes.rodPerWin = RuneWhole("RodPerWin", runes.rodPerWin);
+            runes.rodMinEnemyLevel = uint8_t(std::min<uint32_t>(255, RuneWhole("RodMinEnemyLevel",
+                runes.rodMinEnemyLevel)));
+            runes.storageCap = RuneWhole("StorageCap", runes.storageCap);
+            runes.innateChance = std::min<uint32_t>(100, RuneWhole("InnateChance", runes.innateChance));
+            runes.intangibleChance = std::min<uint32_t>(100, RuneWhole("IntangibleChance", runes.intangibleChance));
+            if (runes.k <= 0 || runes.swHp <= 0 || runes.swAtk <= 0 || runes.swDef <= 0 || runes.swSpd <= 0)
+            {
+                LOG_ERROR("server.loading", "CoAPetBattles.Runes scale and reference monster stats must be positive; "
+                    "using defaults");
+                Engine::RuneSettings const defaults;
+                runes.k = defaults.k;
+                runes.swHp = defaults.swHp;
+                runes.swAtk = defaults.swAtk;
+                runes.swDef = defaults.swDef;
+                runes.swSpd = defaults.swSpd;
+            }
+            return runes;
+        }
     }
 
     PetBattleDataStore* PetBattleDataStore::instance()
@@ -297,6 +389,7 @@ namespace CoAPetBattles
         _wild = ReadWild();
         _boss = ReadBoss();
         _ally = ReadAlly();
+        _runes = ReadRunes();
         _combatLog = sConfigMgr->GetOption<bool>("CoAPetBattles.CombatLog.Enable", true);
         if (_loaded)
             _catalog = std::make_shared<Engine::Catalog const>(_data, _settings);
