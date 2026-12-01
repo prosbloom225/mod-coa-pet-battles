@@ -1,0 +1,186 @@
+#include "Engine/RuneFactory.h"
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+namespace CoAPetBattles::Engine
+{
+    namespace
+    {
+        size_t GradeIndex(uint8_t grade)
+        {
+            return size_t(std::clamp<uint8_t>(grade, 1, RuneGradeCount)) - 1;
+        }
+
+        bool SlotForbids(uint8_t slot, RuneStat stat)
+        {
+            if (slot == 1)
+                return stat == RuneStat::DefFlat || stat == RuneStat::DefPct;
+            if (slot == 3)
+                return stat == RuneStat::AtkFlat || stat == RuneStat::AtkPct;
+            return false;
+        }
+
+        std::vector<RuneStat> FreeSubStats(Rune const& rune)
+        {
+            std::vector<RuneStat> stats;
+            for (uint8_t id = 1; id <= RuneStatCount; ++id)
+            {
+                RuneStat const stat = RuneStat(id);
+                if (stat == rune.main || SlotForbids(rune.slot, stat) || (rune.innate && rune.innate->stat == stat))
+                    continue;
+                if (std::any_of(rune.subs.begin(), rune.subs.end(), [stat](RuneSub const& s) { return s.stat == stat; }))
+                    continue;
+                stats.push_back(stat);
+            }
+            return stats;
+        }
+
+        int32_t RollValue(RuneData const& data, RuneStat stat, uint8_t grade, Rng& rng)
+        {
+            auto const range = data.sub.find({ stat, grade });
+            if (range == data.sub.end())
+                return 0;
+            return rng.Roll(range->second.min, range->second.max);
+        }
+
+        template<typename T>
+        T const& Pick(std::vector<T> const& items, Rng& rng)
+        {
+            return items[size_t(rng.Roll(0, int32_t(items.size()) - 1))];
+        }
+
+        RuneDropBand const* FindBand(RuneData const& data, uint8_t level, bool boss)
+        {
+            RuneDropBand const* nearest = nullptr;
+            for (RuneDropBand const& band : data.bands)
+            {
+                if (band.boss != boss)
+                    continue;
+                if (boss || (level >= band.minLevel && level <= band.maxLevel))
+                    return &band;
+                if (!nearest || (level > band.maxLevel && band.maxLevel > nearest->maxLevel) ||
+                    (level < band.minLevel && band.minLevel < nearest->minLevel))
+                    nearest = &band;
+            }
+            return nearest;
+        }
+
+        uint8_t RollRarity(RuneDropBand const& band, Rng& rng)
+        {
+            uint32_t total = 0;
+            for (uint32_t weight : band.rarityWeights)
+                total += weight;
+            if (total == 0)
+                return 0;
+            int32_t roll = rng.Roll(1, int32_t(total));
+            for (size_t rarity = 0; rarity < band.rarityWeights.size(); ++rarity)
+            {
+                if (roll <= int32_t(band.rarityWeights[rarity]))
+                    return uint8_t(rarity);
+                roll -= int32_t(band.rarityWeights[rarity]);
+            }
+            return 0;
+        }
+
+        uint8_t RollSet(RuneData const& data, RuneSettings const& settings, bool boss, Rng& rng)
+        {
+            std::string const pool = boss ? "boss" : "wild";
+            std::vector<uint8_t> sets;
+            for (auto const& [id, set] : data.sets)
+                if (set.pool == pool && set.effect != "wildcard")
+                    sets.push_back(id);
+            if (boss && data.sets.contains(RuneSet::Intangible) && rng.Roll(1, 100) <= int32_t(settings.intangibleChance))
+                return RuneSet::Intangible;
+            return sets.empty() ? 0 : Pick(sets, rng);
+        }
+
+        void AddSub(RuneData const& data, Rune& rune, Rng& rng)
+        {
+            std::vector<RuneStat> const free = FreeSubStats(rune);
+            if (free.empty())
+                return;
+            RuneStat const stat = Pick(free, rng);
+            rune.subs.push_back({ stat, RollValue(data, stat, rune.grade, rng), 1 });
+        }
+    }
+
+    int32_t MainValue(RuneData const& data, RuneStat stat, uint8_t grade, uint8_t level)
+    {
+        auto const curve = data.main.find({ stat, grade });
+        if (curve == data.main.end())
+            return 0;
+        if (level >= RuneMaxLevel)
+            return curve->second.max;
+        return int32_t(std::floor(curve->second.base + level * curve->second.increment + 1e-4));
+    }
+
+    uint8_t Rarity(Rune const& rune)
+    {
+        return uint8_t(std::min<size_t>(rune.subs.size(), RuneMaxSubs));
+    }
+
+    Rune RollRune(RuneData const& data, RuneSettings const& settings, uint8_t highestEnemyLevel, bool boss, Rng& rng)
+    {
+        Rune rune;
+        RuneDropBand const* band = FindBand(data, highestEnemyLevel, boss);
+        if (!band)
+            return rune;
+        rune.grade = uint8_t(rng.Roll(band->minGrade, band->maxGrade));
+        uint8_t const rarity = RollRarity(*band, rng);
+        rune.slot = uint8_t(rng.Roll(1, RuneSlotCount));
+        auto const mains = data.slotMains.find(rune.slot);
+        if (mains != data.slotMains.end() && !mains->second.empty())
+            rune.main = Pick(mains->second, rng);
+        rune.set = RollSet(data, settings, boss, rng);
+        if (rng.Roll(1, 100) <= int32_t(settings.innateChance))
+        {
+            std::vector<RuneStat> const free = FreeSubStats(rune);
+            if (!free.empty())
+            {
+                RuneStat const stat = Pick(free, rng);
+                rune.innate = RuneSub { stat, RollValue(data, stat, rune.grade, rng), 1 };
+            }
+        }
+        for (uint8_t i = 0; i < rarity; ++i)
+            AddSub(data, rune, rng);
+        return rune;
+    }
+
+    bool PowerUpOnce(RuneData const& data, Rune& rune, Rng& rng)
+    {
+        if (rune.level >= RuneMaxLevel)
+            return false;
+        ++rune.level;
+        if (rune.level % 3 != 0 || rune.level > 12)
+            return true;
+        if (rune.subs.size() < RuneMaxSubs)
+            AddSub(data, rune, rng);
+        else
+        {
+            RuneSub& sub = rune.subs[size_t(rng.Roll(0, int32_t(rune.subs.size()) - 1))];
+            sub.value += RollValue(data, sub.stat, rune.grade, rng);
+            ++sub.rolls;
+        }
+        return true;
+    }
+
+    uint32_t StepCost(RuneSettings const& settings, uint8_t grade, uint8_t toLevel)
+    {
+        return uint32_t(toLevel) * settings.costBase[GradeIndex(grade)];
+    }
+
+    uint32_t SpentTo(RuneSettings const& settings, uint8_t grade, uint8_t level)
+    {
+        uint32_t spent = 0;
+        for (uint8_t step = 1; step <= std::min(level, RuneMaxLevel); ++step)
+            spent += StepCost(settings, grade, step);
+        return spent;
+    }
+
+    uint32_t SellValue(RuneSettings const& settings, Rune const& rune)
+    {
+        return SpentTo(settings, rune.grade, rune.level) * settings.sellPercent / 100 +
+            settings.sellToken[GradeIndex(rune.grade)];
+    }
+}
