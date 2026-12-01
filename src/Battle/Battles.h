@@ -1,6 +1,7 @@
 #ifndef COA_PET_BATTLE_BATTLE_BATTLES_H
 #define COA_PET_BATTLE_BATTLE_BATTLES_H
 
+#include "Engine/RuneBonus.h"
 #include "Engine/Battle.h"
 #include "Engine/Catalog.h"
 #include "PetScale.h"
@@ -93,6 +94,11 @@ namespace CoAPetBattles::Battle
         virtual void Refused(uint64_t, std::string const&) { }
         virtual void BossVictory(uint64_t, uint32_t) { }
         virtual void WildVictory(uint64_t) { }
+        virtual std::vector<Engine::PetRuneBonus> RuneBonuses(uint64_t, std::vector<uint32_t> const&)
+        {
+            return {};
+        }
+        virtual void RunesInBattle(uint64_t, bool) { }
         virtual void Log(uint64_t, CombatLogEntry const&) { }
     };
 

@@ -26,6 +26,7 @@
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "Store/PetJournalStore.h"
+#include "Store/PetRuneStore.h"
 #include "TemporarySummon.h"
 #include "World.h"
 #include "WorldSession.h"
@@ -406,6 +407,31 @@ namespace CoAPetBattles::Battle
             Creature* target = StandIn(entry.target);
             if (player && source && target)
                 Present::SendCombatLog(player, source, target, entry);
+        }
+
+        std::vector<Engine::PetRuneBonus> RuneBonuses(uint64_t character,
+            std::vector<uint32_t> const& petIds) override
+        {
+            Player* player = Find(character);
+            Store::RuneCollection* runes = sPetRunes->For(player);
+            Store::Journal* journal = sPetJournals->For(player);
+            std::vector<Engine::PetRuneBonus> bonuses;
+            if (!runes || !journal)
+                return bonuses;
+            for (uint32_t petId : petIds)
+            {
+                Store::OwnedPet const* pet = journal->Pet(petId);
+                bonuses.push_back(pet ? Engine::ComputeBonus(sPetBattleData->Data().runes, sPetBattleData->Runes(),
+                    runes->EquippedOn(petId), pet->level) : Engine::PetRuneBonus {});
+            }
+            return bonuses;
+        }
+
+        void RunesInBattle(uint64_t character, bool inBattle) override
+        {
+            if (uint32_t const account = Account(character))
+                if (Store::RuneCollection* runes = sPetRunes->Get(account))
+                    runes->SetInBattle(inBattle);
         }
 
         void BossVictory(uint64_t character, uint32_t bossEntry) override

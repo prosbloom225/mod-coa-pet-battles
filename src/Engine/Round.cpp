@@ -1,4 +1,5 @@
 #include "Round.h"
+#include "Engine/RuneBattle.h"
 #include "Describe.h"
 #include "Rules.h"
 #include <algorithm>
@@ -341,7 +342,7 @@ namespace CoAPetBattles::Engine
             if (!raw)
                 crit = b.rng->Roll(1, 100) <= 5 + Mod(&b, pet, "Stat_CritChance");
             if (crit)
-                dmg = dmg * 2;
+                dmg = dmg * (2 + Mod(&b, pet, RuneCritDamageState) / 100);
             dmg = MagicCap(tgt, dmg);
             if (Mod(&b, tgt, "unkillable") > 0 && tgt.hp - dmg < 1)
                 dmg = std::max(0.0, tgt.hp - 1);

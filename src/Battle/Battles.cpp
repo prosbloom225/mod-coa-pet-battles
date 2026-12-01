@@ -2,6 +2,7 @@
 #include "Engine/LuaNumber.h"
 #include "Engine/PetFactory.h"
 #include "Engine/Round.h"
+#include "Engine/RuneBattle.h"
 #include "Protocol/JournalMessages.h"
 #include "Protocol/WireText.h"
 #include <algorithm>
@@ -789,7 +790,7 @@ namespace CoAPetBattles::Battle
             {
                 uint32_t const now = _world.UnixNow();
                 for (Engine::Pet const& pet : _eng.Team(Side::P))
-                    journal->SetHealth(pet.ownedPetId, static_cast<uint32_t>((!forfeit && pet.hp > 0) ? pet.hp : 1), now);
+                    journal->SetHealth(pet.ownedPetId, (!forfeit && pet.hp > 0) ? Engine::SavedHealth(pet) : 1u, now);
                 _world.Flush(*journal);
                 for (Engine::Pet const& pet : _eng.Team(Side::P))
                     if (Store::OwnedPet const* stored = journal->Pet(pet.ownedPetId))
@@ -1058,6 +1059,7 @@ namespace CoAPetBattles::Battle
         if (found->second->HoldsStandIns())
             _lingering.emplace(character, found->second);
         _sessions.erase(found);
+        _world.RunesInBattle(character, false);
     }
 
     void Battles::ClearLingering(uint64_t character)
@@ -1181,6 +1183,7 @@ namespace CoAPetBattles::Battle
             std::shared_ptr<Session> const previous = old->second;
             _sessions.erase(old);
             previous->Abandon(false, true);
+            _world.RunesInBattle(character, false);
         }
         if (_world.InCombat(character) || !_world.Alive(character))
         {
@@ -1218,6 +1221,16 @@ namespace CoAPetBattles::Battle
                 built.display = pet->display;
                 built.ownedPetId = pet->id;
                 mine.push_back(std::move(built));
+            }
+            std::vector<uint32_t> petIds;
+            for (Engine::Pet const& pet : mine)
+                petIds.push_back(pet.ownedPetId);
+            std::vector<Engine::PetRuneBonus> const bonuses = _world.RuneBonuses(character, petIds);
+            if (bonuses.size() == mine.size())
+            {
+                Engine::TeamRuneAura const team = Engine::SumTeam(bonuses);
+                for (size_t i = 0; i < mine.size(); ++i)
+                    Engine::ApplyRunes(mine[i], bonuses[i], team);
             }
         }
         if (mine.empty())
@@ -1274,6 +1287,7 @@ namespace CoAPetBattles::Battle
         _world.MarkOrigin(character);
         _world.Suppress(character, true);
         _sessions[character] = session;
+        _world.RunesInBattle(character, true);
         session->Begin(journal);
         return true;
     }

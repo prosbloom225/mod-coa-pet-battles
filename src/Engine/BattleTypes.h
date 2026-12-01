@@ -128,6 +128,7 @@ namespace CoAPetBattles::Engine
         std::array<double, 3> cd {};
         double max = 0;
         double baseMax = 0;
+        double runeHealth = 1;
         double hp = 0;
         double power = 0;
         double speed = 0;
