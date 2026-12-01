@@ -19,7 +19,7 @@ local RCOL = { [0] = { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.2
 local RHEX = { [0] = "|cffffffff", "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000" }
 local COST = { 1, 1, 1, 2, 3, 4 }
 local TOKEN = { 1, 1, 2, 3, 4, 5 }
-local ROWS, ROW_H = 9, 18
+local ROWS, ROW_H = 7, 18
 
 local R = { runes = {}, rod = 0, stats = {}, sel = nil, list = {}, synced = false,
     f = { set = 0, slot = 0, grade = 0, rarity = -1, main = 0, sub = 0, subMin = 0, where = 0, locked = 0, sort = 1 } }
@@ -90,9 +90,10 @@ end
 local FILTERS = {
     { key = "set", label = "Set", max = 23, name = function(v) return v == 0 and "Any set" or SETS[v] end },
     { key = "slot", label = "Slot", max = 6, name = function(v) return v == 0 and "Any slot" or ("Slot " .. v) end },
-    { key = "grade", label = "Grade", max = 6, name = function(v) return v == 0 and "Any grade" or (v .. "* +") end },
+    { key = "grade", label = "Grade", max = 6,
+        name = function(v) return v == 0 and "Any grade" or (v .. "* or better") end },
     { key = "rarity", label = "Rarity", min = -1, max = 4,
-        name = function(v) return v < 0 and "Any rarity" or (RARITY[v] .. " +") end },
+        name = function(v) return v < 0 and "Any rarity" or (RARITY[v] .. " or better") end },
     { key = "main", label = "Main", max = 11, name = function(v) return v == 0 and "Any main" or STATS[v] end },
     { key = "sub", label = "Substat", max = 11, name = function(v) return v == 0 and "Any substat" or STATS[v] end },
     { key = "where", label = "Where", max = 2,
@@ -100,7 +101,7 @@ local FILTERS = {
     { key = "locked", label = "Locked", max = 2,
         name = function(v) return ({ [0] = "Any lock", "Unlocked", "Locked" })[v] end },
     { key = "sort", label = "Sort", min = 1, max = 5,
-        name = function(v) return ({ "Newest", "Grade", "Level", "Efficiency", "Set" })[v] end },
+        name = function(v) return "Sort: " .. ({ "Newest", "Grade", "Level", "Efficiency", "Set" })[v] end },
 }
 
 local function SubValue(r, stat)
@@ -214,24 +215,23 @@ local function Build(frame, journal)
 
     pane.filters = {}
     for i, def in ipairs(FILTERS) do
-        local b = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate"); b:SetSize(92, 20)
-        b:SetPoint("TOPLEFT", 4 + ((i - 1) % 5) * 94, -112 - math.floor((i - 1) / 5) * 22)
-        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        b:SetScript("OnClick", function(_, button)
-            local lo = def.min or 0
-            local v = R.f[def.key] + (button == "RightButton" and -1 or 1)
-            if v > def.max then v = lo elseif v < lo then v = def.max end
-            R.f[def.key] = v; Redraw()
+        local dd = CreateFrame("Frame", "WotlkRunesFilter" .. i, pane, "UIDropDownMenuTemplate")
+        dd:SetPoint("TOPLEFT", -12 + ((i - 1) % 3) * 158, -106 - math.floor((i - 1) / 3) * 28)
+        UIDropDownMenu_SetWidth(dd, 120)
+        UIDropDownMenu_Initialize(dd, function()
+            for v = def.min or 0, def.max do
+                local e = UIDropDownMenu_CreateInfo()
+                e.text = def.name(v); e.checked = R.f[def.key] == v
+                e.func = function() R.f[def.key] = v; CloseDropDownMenus(); Redraw() end
+                UIDropDownMenu_AddButton(e)
+            end
         end)
-        b:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(def.label)
-            GameTooltip:AddLine("Left-click: next. Right-click: previous.", 1, 1, 1); GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        b.def = def; pane.filters[i] = b
+        dd.def = def; pane.filters[i] = dd
     end
+    local minLabel = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    minLabel:SetPoint("TOPLEFT", 6, -196); minLabel:SetText("Substat at least")
     local min = CreateFrame("EditBox", nil, pane, "InputBoxTemplate"); min:SetSize(40, 18); min:SetAutoFocus(false)
-    min:SetPoint("TOPLEFT", 386, -135); min:SetNumeric(true); min:SetText("0")
+    min:SetPoint("LEFT", minLabel, "RIGHT", 10, 0); min:SetNumeric(true); min:SetText("0")
     min:SetScript("OnTextChanged", function(self) R.f.subMin = Num(self:GetText()); Redraw() end)
     min:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     min:SetScript("OnEnter", function(self)
@@ -240,14 +240,14 @@ local function Build(frame, journal)
     end)
     min:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local clear = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate"); clear:SetSize(40, 20)
-    clear:SetPoint("LEFT", min, "RIGHT", 4, 0); clear:SetText("Clear")
+    clear:SetPoint("LEFT", min, "RIGHT", 8, 0); clear:SetText("Clear")
     clear:SetScript("OnClick", function()
         R.f = { set = 0, slot = 0, grade = 0, rarity = -1, main = 0, sub = 0, subMin = 0, where = 0, locked = 0,
             sort = R.f.sort }
         min:SetText("0"); Redraw()
     end)
 
-    local list = CreateFrame("Frame", nil, pane); list:SetPoint("TOPLEFT", 0, -160); list:SetSize(470, ROWS * ROW_H)
+    local list = CreateFrame("Frame", nil, pane); list:SetPoint("TOPLEFT", 0, -218); list:SetSize(470, ROWS * ROW_H)
     pane.scroll = CreateFrame("ScrollFrame", "WotlkRunesScroll", list, "FauxScrollFrameTemplate")
     pane.scroll:SetAllPoints()
     pane.scroll:SetScript("OnVerticalScroll", function(self, offset)
@@ -269,28 +269,28 @@ local function Build(frame, journal)
     pane.empty = list:CreateFontString(nil, "OVERLAY", "GameFontDisable"); pane.empty:SetPoint("CENTER")
 
     pane.card = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pane.card:SetPoint("TOPLEFT", 4, -330); pane.card:SetWidth(250); pane.card:SetJustifyH("LEFT")
+    pane.card:SetPoint("TOPLEFT", 4, -352); pane.card:SetWidth(250); pane.card:SetJustifyH("LEFT")
     local function Button(label, x, y, width, onClick)
         local b = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate"); b:SetSize(width or 104, 22)
         b:SetPoint("TOPLEFT", x, y); b:SetText(label); b:SetScript("OnClick", onClick); return b
     end
     local function Selected() return R.sel and R.runes[R.sel] end
-    pane.up1 = Button("+1", 262, -330, 104, function() local r = Selected(); if r then PowerUp(r, r.level + 1) end end)
-    pane.upTo = Button("+3", 368, -330, 104, function()
+    pane.up1 = Button("+1", 262, -352, 104, function() local r = Selected(); if r then PowerUp(r, r.level + 1) end end)
+    pane.upTo = Button("+3", 368, -352, 104, function()
         local r = Selected(); if r then PowerUp(r, NextMilestone(r.level) or 15) end
     end)
-    pane.equip = Button("Equip", 262, -356, 104, function()
+    pane.equip = Button("Equip", 262, -378, 104, function()
         local r = Selected(); if not r then return end
         if r.pet ~= 0 and r.pet == (J.sel or 0) then AcoreLib.Send("pbj", "runequip2", tostring(r.id))
         elseif J.sel and J.pets[J.sel] then AcoreLib.Send("pbj", "requip2", r.id .. "," .. J.sel) end
     end)
-    pane.lock = Button("Lock", 368, -356, 104, function()
+    pane.lock = Button("Lock", 368, -378, 104, function()
         local r = Selected(); if r then AcoreLib.Send("pbj", "rlock2", r.id .. "," .. (r.locked and 0 or 1)) end
     end)
-    pane.sell = Button("Sell", 262, -382, 104, function()
+    pane.sell = Button("Sell", 262, -404, 104, function()
         local r = Selected(); if r then StaticPopup_Show("WOTLK_RUNES_SELL", "1 rune", Refund(r), { r.id }) end
     end)
-    pane.bulk = Button("Sell filtered", 368, -382, 104, function()
+    pane.bulk = Button("Sell filtered", 368, -404, 104, function()
         local ids, total = {}, 0
         for _, r in ipairs(R.list) do
             if r.pet == 0 and not r.locked then ids[#ids + 1] = r.id; total = total + Refund(r) end
@@ -335,7 +335,7 @@ Redraw = function()
     for _, set in ipairs(ActiveSets(worn)) do sets[#sets + 1] = SETS[set] .. " (" .. BONUS[set] .. ")" end
     pane.sets:SetText(#sets > 0 and ("|cffffd100Sets:|r " .. table.concat(sets, ", ")) or "|cff999999No set bonus|r")
 
-    for _, b in ipairs(pane.filters) do b:SetText(b.def.name(R.f[b.def.key])) end
+    for _, dd in ipairs(pane.filters) do UIDropDownMenu_SetText(dd, dd.def.name(R.f[dd.def.key])) end
     R.list = Sorted()
     local offset = FauxScrollFrame_GetOffset(pane.scroll)
     FauxScrollFrame_Update(pane.scroll, #R.list, ROWS, ROW_H)
