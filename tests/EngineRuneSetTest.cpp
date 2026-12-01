@@ -250,3 +250,19 @@ TEST(CoAPetBattlesRuneSets, TeamSetsApplyToWholeTeam)
     ASSERT_EQ(pet.auras.size(), 1u);
     EXPECT_DOUBLE_EQ(Get(pet.auras[0].states, RuneResistState), 3.6);
 }
+
+TEST(CoAPetBattlesRuneSets, DespairStunIsLabelledDespair)
+{
+    ConstantRng rng(1);
+    Battle battle(SetCatalog(), { With(MakePet(Strike), { Despair }) }, { MakePet(Strike, "Beast", 1000, 50) }, rng);
+    RoundResult const result = Round(battle, "A1", "A1");
+    bool labelled = false;
+    for (Event const& e : result.events)
+        if (e.kind == "stunned" && e.Has("label"))
+        {
+            EXPECT_EQ(e.Text("label"), "Despair");
+            labelled = true;
+        }
+    EXPECT_TRUE(labelled);
+    EXPECT_EQ(AuraName(SetCatalog(), RuneSealAuraId), "Seal");
+}

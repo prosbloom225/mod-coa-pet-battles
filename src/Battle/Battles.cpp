@@ -1489,6 +1489,17 @@ namespace CoAPetBattles::Battle
         reply.releaseBlocked = [this, character] { return InBattle(character) || OtherCharacterFighting(character); };
         reply.released = [this, character, journal](uint32_t petId)
         {
+            Store::RuneCollection* runes = _world.RunesOf(character);
+            Engine::RuneData const* data = _world.RuneDataOf();
+            if (runes && data)
+            {
+                std::vector<uint32_t> const freed = runes->UnequipPet(petId);
+                if (!freed.empty())
+                    _world.FlushRunes(*runes);
+                for (uint32_t id : freed)
+                    if (Engine::Rune const* rune = runes->Find(id))
+                        _world.Send(character, "pbj", "rune2", Protocol::RuneMessage(*data, *rune));
+            }
             uint32_t const account = journal->Account();
             _world.FlushRelease(*journal, [this, character, account, petId](bool success)
             {

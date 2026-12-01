@@ -41,15 +41,25 @@ namespace CoAPetBattles::Store
         return Eligible(player) ? Get(player->GetSession()->GetAccountId()) : nullptr;
     }
 
-    std::vector<Engine::Rune> PetRuneStore::Load(uint32_t account)
+    RuneRows PetRuneStore::Load(uint32_t account)
     {
-        std::vector<Engine::Rune> runes;
+        RuneRows rows;
+        if (QueryResult counters = CharacterDatabase.Query("SELECT MAX(`rune_id`), MAX(`revision`) FROM `coa_pet_rune` "
+            "WHERE `account` = {}", account))
+        {
+            Field* fields = counters->Fetch();
+            if (!fields[0].IsNull())
+                rows.lastId = fields[0].Get<uint32>();
+            if (!fields[1].IsNull())
+                rows.revision = fields[1].Get<uint32>();
+        }
+        std::vector<Engine::Rune>& runes = rows.runes;
         QueryResult result = CharacterDatabase.Query("SELECT `rune_id`, `set_id`, `slot`, `grade`, `level`, "
             "`main_stat`, `innate_stat`, `innate_value`, `s1_stat`, `s1_value`, `s1_rolls`, `s2_stat`, `s2_value`, "
             "`s2_rolls`, `s3_stat`, `s3_value`, `s3_rolls`, `s4_stat`, `s4_value`, `s4_rolls`, `locked`, `pet_id`, "
             "`revision` FROM `coa_pet_rune` WHERE `account` = {} AND `sold` = 0", account);
         if (!result)
-            return runes;
+            return rows;
         do
         {
             Field* fields = result->Fetch();
@@ -69,7 +79,7 @@ namespace CoAPetBattles::Store
             rune.revision = fields[22].Get<uint32>();
             runes.push_back(std::move(rune));
         } while (result->NextRow());
-        return runes;
+        return rows;
     }
 
     void PetRuneStore::Login(Player* player)

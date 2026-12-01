@@ -48,6 +48,19 @@ namespace CoAPetBattles::Engine
         return id >= RuneAuraId && id <= RuneAuraLast;
     }
 
+    std::string RuneAuraName(uint32_t id)
+    {
+        switch (id)
+        {
+            case RuneShieldAuraId: return "Shield";
+            case RuneWillAuraId: return "Will";
+            case RuneStunAuraId: return "Despair";
+            case RuneStunImmuneAuraId: return "Despair Immunity";
+            case RuneSealAuraId: return "Seal";
+            default: return "Runes";
+        }
+    }
+
     std::string RuneSetState(uint8_t set)
     {
         return "Rune_Set_" + std::to_string(set);

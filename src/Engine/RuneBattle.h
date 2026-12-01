@@ -25,6 +25,7 @@ namespace CoAPetBattles::Engine
     inline constexpr char const* RuneSealedState = "Rune_Sealed";
 
     bool IsRuneAura(uint32_t id);
+    std::string RuneAuraName(uint32_t id);
     std::string RuneSetState(uint8_t set);
     bool HasRuneSet(Pet const& pet, uint8_t set);
     double RuneSetValue(Pet const& pet, uint8_t set);

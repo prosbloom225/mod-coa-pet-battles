@@ -21,7 +21,8 @@ namespace CoAPetBattles::Store
         return "Unknown";
     }
 
-    RuneCollection::RuneCollection(uint32_t account, std::vector<Engine::Rune> runes) : _account(account)
+    RuneCollection::RuneCollection(uint32_t account, std::vector<Engine::Rune> runes, uint32_t lastId,
+        uint32_t revision) : _account(account), _lastId(lastId), _revision(revision)
     {
         for (Engine::Rune& rune : runes)
         {
@@ -119,6 +120,21 @@ namespace CoAPetBattles::Store
         return RuneResult::Ok;
     }
 
+    std::vector<uint32_t> RuneCollection::UnequipPet(uint32_t petId)
+    {
+        std::vector<uint32_t> released;
+        if (petId == 0)
+            return released;
+        for (auto& [id, rune] : _runes)
+            if (rune.petId == petId)
+            {
+                rune.petId = 0;
+                Write(rune);
+                released.push_back(id);
+            }
+        return released;
+    }
+
     RuneResult RuneCollection::Lock(uint32_t runeId, bool locked)
     {
         auto const found = _runes.find(runeId);
@@ -189,12 +205,16 @@ namespace CoAPetBattles::Store
     }
 
     RuneCollection* RuneCollections::Login(uint32_t account, uint64_t character,
-        std::function<std::vector<Engine::Rune>()> const& load)
+        std::function<RuneRows()> const& load)
     {
         _refs.Acquire(account, character);
         auto found = _collections.find(account);
         if (found == _collections.end())
-            found = _collections.emplace(account, std::make_unique<RuneCollection>(account, load())).first;
+        {
+            RuneRows rows = load();
+            found = _collections.emplace(account, std::make_unique<RuneCollection>(account, std::move(rows.runes),
+                rows.lastId, rows.revision)).first;
+        }
         return found->second.get();
     }
 

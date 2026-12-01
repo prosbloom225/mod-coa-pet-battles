@@ -407,9 +407,13 @@ StaticPopupDialogs["WOTLK_RUNES_SELL"] = {
     OnAccept = function(_, ids) SendSell(ids) end,
 }
 
-AcoreLib.On("pbj", "rbegin2", function() R.runes = {}; R.stats = {} end)
-AcoreLib.On("pbj", "rune2", function(p) local r = Parse(p); if r then R.runes[r.id] = r; Redraw() end end)
-AcoreLib.On("pbj", "rdone2", function() R.synced = true; Redraw() end)
+AcoreLib.On("pbj", "rbegin2", function() R.runes = {}; R.stats = {}; R.syncing = true end)
+AcoreLib.On("pbj", "rune2", function(p)
+    local r = Parse(p); if not r then return end
+    R.runes[r.id] = r
+    if not R.syncing then Redraw() end
+end)
+AcoreLib.On("pbj", "rdone2", function() R.synced = true; R.syncing = false; Redraw() end)
 AcoreLib.On("pbj", "rgone2", function(p)
     local id = Num(p); R.runes[id] = nil
     if R.sel == id then R.sel = nil end

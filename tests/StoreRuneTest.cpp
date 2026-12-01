@@ -179,7 +179,7 @@ TEST(CoAPetBattlesStore, AccountCollectionIsShared)
 {
     RuneCollections collections;
     int loads = 0;
-    auto const load = [&loads] { ++loads; return std::vector<Rune> { Stored(1, 2) }; };
+    auto const load = [&loads] { ++loads; return RuneRows { { Stored(1, 2) }, 1, 1 }; };
     RuneCollection* first = collections.Login(7, 1001, load);
     RuneCollection* second = collections.Login(7, 1002, load);
     EXPECT_EQ(first, second);
@@ -188,4 +188,25 @@ TEST(CoAPetBattlesStore, AccountCollectionIsShared)
     EXPECT_EQ(collections.Get(7), first);
     EXPECT_TRUE(collections.Logout(7, 1002));
     EXPECT_EQ(collections.Get(7), nullptr);
+}
+
+TEST(CoAPetBattlesStore, ReloadAfterSaleKeepsIdsAndRevisionsAhead)
+{
+    RuneCollection runes(7, { Stored(1, 2) }, 5, 40);
+    RuneAdd const added = runes.Add(Stored(0, 3), Runic);
+    EXPECT_EQ(added.id, 6u);
+    std::vector<RuneWrite> const writes = runes.TakeWrites();
+    ASSERT_EQ(writes.size(), 1u);
+    EXPECT_EQ(writes[0].revision, 41u);
+}
+
+TEST(CoAPetBattlesStore, UnequipPetReleasesItsRunes)
+{
+    RuneCollection runes = Collection({ Stored(1, 2, 101), Stored(2, 4, 101), Stored(3, 5, 102) });
+    runes.TakeWrites();
+    EXPECT_EQ(runes.UnequipPet(101), (std::vector<uint32_t> { 1, 2 }));
+    EXPECT_EQ(runes.Find(1)->petId, 0u);
+    EXPECT_EQ(runes.Find(2)->petId, 0u);
+    EXPECT_EQ(runes.Find(3)->petId, 102u);
+    EXPECT_EQ(runes.TakeWrites().size(), 2u);
 }

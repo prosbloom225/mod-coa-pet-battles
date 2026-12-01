@@ -42,10 +42,17 @@ namespace CoAPetBattles::Store
         uint32_t refund = 0;
     };
 
+    struct RuneRows
+    {
+        std::vector<Engine::Rune> runes;
+        uint32_t lastId = 0;
+        uint32_t revision = 0;
+    };
+
     class RuneCollection
     {
     public:
-        RuneCollection(uint32_t account, std::vector<Engine::Rune> runes);
+        RuneCollection(uint32_t account, std::vector<Engine::Rune> runes, uint32_t lastId = 0, uint32_t revision = 0);
 
         uint32_t Account() const { return _account; }
         Engine::Rune const* Find(uint32_t id) const;
@@ -56,6 +63,7 @@ namespace CoAPetBattles::Store
         RuneAdd Add(Engine::Rune rune, Engine::RuneSettings const& settings);
         RuneResult Equip(uint32_t runeId, uint32_t petId, Journal const& journal);
         RuneResult Unequip(uint32_t runeId);
+        std::vector<uint32_t> UnequipPet(uint32_t petId);
         RuneResult Lock(uint32_t runeId, bool locked);
         RuneResult PowerUp(uint32_t runeId, uint8_t toLevel, Engine::RuneData const& data,
             Engine::RuneSettings const& settings, Engine::Rng& rng, std::function<bool(uint32_t)> const& spend);
@@ -80,7 +88,7 @@ namespace CoAPetBattles::Store
     {
     public:
         RuneCollection* Login(uint32_t account, uint64_t character,
-            std::function<std::vector<Engine::Rune>()> const& load);
+            std::function<RuneRows()> const& load);
         bool Logout(uint32_t account, uint64_t character);
         RuneCollection* Get(uint32_t account);
         void WriteStarted(uint32_t account);

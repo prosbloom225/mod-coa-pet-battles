@@ -23,7 +23,7 @@ namespace CoAPetBattles::Store
         void Update();
 
     private:
-        static std::vector<Engine::Rune> Load(uint32_t account);
+        static RuneRows Load(uint32_t account);
 
         RuneCollections _collections;
         AsyncCallbackProcessor<TransactionCallback> _callbacks;

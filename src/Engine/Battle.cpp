@@ -152,6 +152,8 @@ namespace CoAPetBattles::Engine
             return "Burrowed";
         if (id == 311)
             return "Dodge";
+        if (IsRuneAura(id))
+            return RuneAuraName(id);
         if (AbilityDef const* ability = catalog.Ability(id))
             return ability->name;
         return "Effect " + LuaNumber(static_cast<double>(id));
