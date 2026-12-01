@@ -221,3 +221,22 @@ TEST(CoAPetBattlesEngine, KitIsSortedLikeUpstream)
         }
     }
 }
+
+TEST(CoAPetBattlesEngine, KitShowsRetailAbilityNamesUnlessUpstreamSettings)
+{
+    Catalog const upstream(FixtureData(), Fixtures::UpstreamSettings());
+    size_t renamed = 0;
+    for (auto const& [species, def] : FixtureData().species)
+    {
+        std::vector<KitOption> const retail = Engine::Kit(FixtureCatalog(), species);
+        std::vector<KitOption> const borrowed = Engine::Kit(upstream, species);
+        ASSERT_EQ(retail.size(), borrowed.size());
+        for (size_t i = 0; i < retail.size(); ++i)
+        {
+            EXPECT_EQ(retail[i].ability.name, retail[i].ability.retailName);
+            EXPECT_EQ(borrowed[i].ability.retailName, retail[i].ability.retailName);
+            renamed += borrowed[i].ability.name != retail[i].ability.name;
+        }
+    }
+    EXPECT_GT(renamed, 0u);
+}

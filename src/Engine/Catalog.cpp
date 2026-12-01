@@ -18,6 +18,11 @@ namespace CoAPetBattles::Engine
                 static_cast<double>(ability.cooldown), ability.description,
                 settings.backlineDamage && ability.description.find("backline") != std::string::npos, {}, {} };
 
+        if (settings.retailAbilityNames)
+            for (Presentation& row : _presentations)
+                if (!row.retailName.empty())
+                    row.name = row.retailName;
+
         std::map<std::pair<uint32_t, uint8_t>, size_t> turnIndex;
         std::vector<AbilityTurn> turns = data.turns;
         std::sort(turns.begin(), turns.end(), [](AbilityTurn const& a, AbilityTurn const& b)

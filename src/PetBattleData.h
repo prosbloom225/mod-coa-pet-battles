@@ -224,6 +224,7 @@ namespace CoAPetBattles
         double evenWildXpRate = 2.0;
         uint8_t evenWildLevelGap = 2;
         bool backlineDamage = true;
+        bool retailAbilityNames = true;
     };
 
     struct WildSettings
