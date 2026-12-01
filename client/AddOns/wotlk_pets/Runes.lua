@@ -222,9 +222,17 @@ local function Build(frame, journal)
     pane.title:SetWidth(244); pane.title:SetJustifyH("LEFT")
     pane.rod = side:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); pane.rod:SetPoint("TOPLEFT", 18, -44)
     pane.slots = {}
-    for i = 1, 6 do
-        local b = CreateFrame("Button", nil, side); b:SetSize(78, 40)
-        b:SetPoint("TOPLEFT", 18 + ((i - 1) % 3) * 82, -66 - math.floor((i - 1) / 3) * 44)
+    local slotPositions = {
+        {   0, -66 }, -- 1, top
+        {  60, -100 }, -- 2, upper right
+        {  60, -134 }, -- 3, lower right
+        {   0, -168 }, -- 4, bottom
+        { -60, -134 }, -- 5, lower left
+        { -60, -100 }, -- 6, upper left
+    }
+    for i, position in ipairs(slotPositions) do
+        local b = CreateFrame("Button", nil, side); b:SetSize(114, 32)
+        b:SetPoint("TOP", side, "TOP", position[1], position[2])
         b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetTexture(WHITE)
         b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.text:SetAllPoints()
         b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -242,7 +250,7 @@ local function Build(frame, journal)
     end
     pane.statRows = {}
     for i, label in ipairs(STAT_ROWS) do
-        local y = -164 - (i - 1) * 18
+        local y = -212 - (i - 1) * 18
         local name = side:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); name:SetPoint("TOPLEFT", 18, y)
         name:SetText(label)
         local value = side:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -250,7 +258,7 @@ local function Build(frame, journal)
         pane.statRows[i] = value
     end
     pane.sets = side:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pane.sets:SetPoint("TOPLEFT", 18, -324); pane.sets:SetWidth(244); pane.sets:SetJustifyH("LEFT")
+    pane.sets:SetPoint("TOPLEFT", 18, -372); pane.sets:SetWidth(244); pane.sets:SetJustifyH("LEFT")
     pane.note = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     pane.note:SetPoint("BOTTOMLEFT", 18, 18); pane.note:SetWidth(244); pane.note:SetJustifyH("LEFT")
     pane.note:SetText("Team set bonuses (Fight, Determination, Enhance, Accuracy, Tolerance) apply in battle and "
@@ -358,7 +366,8 @@ Redraw = function()
         if r then
             local c = RCOL[Rarity(r)]
             b.bg:SetVertexColor(c[1] * 0.35, c[2] * 0.35, c[3] * 0.35, 0.9)
-            b.text:SetText(i .. "\n" .. Stars(r) .. (r.level > 0 and (" +" .. r.level) or ""))
+            b.text:SetText(string.format("+%d %d* %s\n%s", r.level, r.grade, SETS[r.set] or "Unknown",
+                StatText(r.main, r.mainValue)))
         else
             b.bg:SetVertexColor(0.15, 0.15, 0.15, 0.9); b.text:SetText(i .. "\n|cff666666empty|r")
         end
