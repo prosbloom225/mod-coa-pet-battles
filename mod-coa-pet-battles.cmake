@@ -5,6 +5,8 @@ file(GLOB COA_PET_BATTLES_ENGINE_SOURCES CONFIGURE_DEPENDS
 file(GLOB COA_PET_BATTLES_STORE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Store/Journal.cpp"
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Store/JournalSql.cpp"
+    "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Store/Runes.cpp"
+    "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Store/RuneSql.cpp"
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Store/AccountRefs.cpp"
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Store/LearnQueue.cpp"
     "${CMAKE_SOURCE_DIR}/modules/mod-coa-pet-battles/src/Protocol/AddonMessage.cpp"

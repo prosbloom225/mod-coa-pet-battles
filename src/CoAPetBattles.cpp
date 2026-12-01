@@ -11,6 +11,7 @@
 #include "Protocol/AddonChannel.h"
 #include "SharedDefines.h"
 #include "Store/PetJournalStore.h"
+#include "Store/PetRuneStore.h"
 #include "UnitScript.h"
 #include "Wild/WildPets.h"
 #include "WorldScript.h"
@@ -54,6 +55,7 @@ namespace
             sPetBattles->Update(diff);
             sWildPets->Update(diff);
             sPetJournals->Update();
+            sPetRunes->Update();
         }
 
         void OnShutdown() override
@@ -81,6 +83,7 @@ namespace
         void OnPlayerLogin(Player* player) override
         {
             sPetJournals->Login(player);
+            sPetRunes->Login(player);
             sPetBattles->Login(player);
         }
 
@@ -89,6 +92,7 @@ namespace
             sPetBattles->Logout(player);
             sAddonChannel->Forget(player);
             sPetJournals->Logout(player);
+            sPetRunes->Logout(player);
         }
 
         void OnPlayerLearnSpell(Player* player, uint32 spellId) override
@@ -160,6 +164,7 @@ namespace
         void OnBeforeAccountDelete(uint32 accountId) override
         {
             sPetJournals->DeleteAccount(accountId);
+            sPetRunes->DeleteAccount(accountId);
         }
     };
 }

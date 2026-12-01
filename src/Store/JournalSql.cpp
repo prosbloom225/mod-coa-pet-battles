@@ -3,33 +3,30 @@
 
 namespace CoAPetBattles::Store
 {
-    namespace
+    std::string Upsert(std::string const& table, std::initializer_list<char const*> keys,
+        std::initializer_list<char const*> columns, std::initializer_list<uint64_t> values)
     {
-        std::string Upsert(std::string const& table, std::initializer_list<char const*> keys,
-            std::initializer_list<char const*> columns, std::initializer_list<uint64_t> values)
+        std::string sql = "INSERT INTO `" + table + "` (";
+        bool first = true;
+        for (char const* column : keys)
         {
-            std::string sql = "INSERT INTO `" + table + "` (";
-            bool first = true;
-            for (char const* column : keys)
-            {
-                sql += std::string(first ? "" : ", ") + "`" + column + "`";
-                first = false;
-            }
-            for (char const* column : columns)
-                sql += std::string(", `") + column + "`";
-            sql += ", `revision`) VALUES (";
-            first = true;
-            for (uint64_t value : values)
-            {
-                sql += (first ? "" : ", ") + std::to_string(value);
-                first = false;
-            }
-            sql += ") ON DUPLICATE KEY UPDATE ";
-            for (char const* column : columns)
-                sql += std::string("`") + column + "` = IF(VALUES(`revision`) > `revision`, VALUES(`" + column +
-                    "`), `" + column + "`), ";
-            return sql + "`revision` = IF(VALUES(`revision`) > `revision`, VALUES(`revision`), `revision`)";
+            sql += std::string(first ? "" : ", ") + "`" + column + "`";
+            first = false;
         }
+        for (char const* column : columns)
+            sql += std::string(", `") + column + "`";
+        sql += ", `revision`) VALUES (";
+        first = true;
+        for (uint64_t value : values)
+        {
+            sql += (first ? "" : ", ") + std::to_string(value);
+            first = false;
+        }
+        sql += ") ON DUPLICATE KEY UPDATE ";
+        for (char const* column : columns)
+            sql += std::string("`") + column + "` = IF(VALUES(`revision`) > `revision`, VALUES(`" + column +
+                "`), `" + column + "`), ";
+        return sql + "`revision` = IF(VALUES(`revision`) > `revision`, VALUES(`revision`), `revision`)";
     }
 
     std::string UpsertStatement(Journal const& journal, RowWrite const& write)
