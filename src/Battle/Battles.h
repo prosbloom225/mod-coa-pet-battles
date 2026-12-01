@@ -2,6 +2,7 @@
 #define COA_PET_BATTLE_BATTLE_BATTLES_H
 
 #include "Engine/RuneBonus.h"
+#include "Store/Runes.h"
 #include "Engine/Battle.h"
 #include "Engine/Catalog.h"
 #include "PetScale.h"
@@ -100,6 +101,13 @@ namespace CoAPetBattles::Battle
         }
         virtual void RunesInBattle(uint64_t, bool) { }
         virtual void RuneVictory(uint64_t, uint8_t, bool) { }
+        virtual Store::RuneCollection* RunesOf(uint64_t) { return nullptr; }
+        virtual void FlushRunes(Store::RuneCollection&) { }
+        virtual Engine::RuneData const* RuneDataOf() const { return nullptr; }
+        virtual Engine::RuneSettings const* RuneSettingsOf() const { return nullptr; }
+        virtual uint32_t ItemCount(uint64_t, uint32_t) { return 0; }
+        virtual bool TakeItems(uint64_t, uint32_t, uint32_t) { return false; }
+        virtual void GiveItems(uint64_t, uint32_t, uint32_t) { }
         virtual void Log(uint64_t, CombatLogEntry const&) { }
     };
 
@@ -177,6 +185,8 @@ namespace CoAPetBattles::Battle
         void NotifyRelease(uint32_t account, uint32_t petId);
         void FedRefresh(uint64_t character, uint32_t petId, uint32_t remaining, uint64_t stepMs);
         Protocol::JournalReply JournalReplyFor(uint64_t character, Store::Journal* journal, bool ownedIds);
+        void RuneMessage(uint64_t character, Store::Journal const& journal, std::string const& action,
+            std::string const& payload);
 
         std::shared_ptr<Engine::Catalog const> _catalog;
         PetScale _scale;

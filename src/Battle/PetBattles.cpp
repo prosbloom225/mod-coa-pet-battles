@@ -27,6 +27,7 @@
 #include "Present/Packets.h"
 #include "Player.h"
 #include "Protocol/AddonChannel.h"
+#include "Protocol/RuneMessages.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "Store/PetJournalStore.h"
@@ -494,6 +495,8 @@ namespace CoAPetBattles::Battle
             {
                 Store::RuneAdd const added = runes->Add(rolled, settings);
                 sPetRunes->Flush(*runes);
+                if (Engine::Rune const* stored = runes->Find(added.id))
+                    Send(character, "pbj", "rdrop2", Protocol::RuneMessage(data, *stored));
                 refund = added.refund;
                 std::string const title = Engine::RuneTitle(data, rolled);
                 ChatHandler(player->GetSession()).SendSysMessage(added.id ?
@@ -502,6 +505,48 @@ namespace CoAPetBattles::Battle
                     " Runes of Descension.");
             }
             GiveRod(player, settings.rodItem, RodForWin(settings, highestEnemyLevel, boss) + refund);
+            Send(character, "pbj", "rod2", std::to_string(player->GetItemCount(settings.rodItem)));
+        }
+
+        Store::RuneCollection* RunesOf(uint64_t character) override
+        {
+            return sPetRunes->For(Find(character));
+        }
+
+        void FlushRunes(Store::RuneCollection& runes) override
+        {
+            sPetRunes->Flush(runes);
+        }
+
+        Engine::RuneData const* RuneDataOf() const override
+        {
+            return &sPetBattleData->Data().runes;
+        }
+
+        Engine::RuneSettings const* RuneSettingsOf() const override
+        {
+            return &sPetBattleData->Runes();
+        }
+
+        uint32_t ItemCount(uint64_t character, uint32_t item) override
+        {
+            Player* player = Find(character);
+            return player ? player->GetItemCount(item) : 0;
+        }
+
+        bool TakeItems(uint64_t character, uint32_t item, uint32_t count) override
+        {
+            Player* player = Find(character);
+            if (!player || player->GetItemCount(item) < count)
+                return false;
+            player->DestroyItemCount(item, count, true);
+            return true;
+        }
+
+        void GiveItems(uint64_t character, uint32_t item, uint32_t count) override
+        {
+            if (Player* player = Find(character))
+                GiveRod(player, item, count);
         }
 
         void RunesInBattle(uint64_t character, bool inBattle) override

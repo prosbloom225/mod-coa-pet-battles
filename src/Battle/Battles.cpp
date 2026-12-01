@@ -4,6 +4,7 @@
 #include "Engine/Round.h"
 #include "Engine/RuneBattle.h"
 #include "Protocol/JournalMessages.h"
+#include "Protocol/RuneMessages.h"
 #include "Protocol/WireText.h"
 #include <algorithm>
 #include <cmath>
@@ -1404,6 +1405,11 @@ namespace CoAPetBattles::Battle
             _ownedIdClients.insert(character);
         if (action == "hello2")
             return;
+        if (Protocol::IsRuneAction(action))
+        {
+            RuneMessage(character, *journal, action, payload);
+            return;
+        }
         Protocol::JournalReply const reply = JournalReplyFor(character, journal, ownedIds);
         Protocol::HandleJournalMessage(*_catalog, *journal, ownedIds ? action.substr(0, action.size() - 1) : action,
             payload, reply);
@@ -1437,6 +1443,35 @@ namespace CoAPetBattles::Battle
             outcome.unfed.push_back(name(petId));
         _world.Flush(*journal);
         return outcome;
+    }
+
+    void Battles::RuneMessage(uint64_t character, Store::Journal const& journal, std::string const& action,
+        std::string const& payload)
+    {
+        Store::RuneCollection* runes = _world.RunesOf(character);
+        Engine::RuneData const* data = _world.RuneDataOf();
+        Engine::RuneSettings const* settings = _world.RuneSettingsOf();
+        if (!runes || !data || !settings)
+            return;
+        uint32_t const item = settings->rodItem;
+        Protocol::RuneReply reply;
+        reply.send = [this, character](std::string_view replyAction, std::string const& replyPayload)
+        {
+            _world.Send(character, "pbj", replyAction, replyPayload);
+        };
+        reply.rodCount = [this, character, item] { return _world.ItemCount(character, item); };
+        reply.spendRod = [this, character, item](uint32_t count)
+        {
+            return count == 0 || _world.TakeItems(character, item, count);
+        };
+        reply.giveRod = [this, character, item](uint32_t count)
+        {
+            if (count)
+                _world.GiveItems(character, item, count);
+        };
+        reply.inBattle = [this, character] { return InBattle(character) || OtherCharacterFighting(character); };
+        if (Protocol::HandleRuneMessage(*_catalog, *data, *settings, *runes, journal, _rng, action, payload, reply))
+            _world.FlushRunes(*runes);
     }
 
     Protocol::JournalReply Battles::JournalReplyFor(uint64_t character, Store::Journal* journal, bool ownedIds)
