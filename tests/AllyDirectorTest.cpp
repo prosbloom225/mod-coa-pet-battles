@@ -75,6 +75,9 @@ namespace
             calls.push_back({ 'H', 0, amount, false, visualSpell });
         }
         void Follow(uint64_t, uint64_t) override { calls.push_back({ 'F' }); }
+        AllyRuneMods Runes(uint64_t) const override { return runes; }
+
+        AllyRuneMods runes;
 
         std::vector<uint32_t> Amounts(char kind) const
         {
@@ -246,4 +249,53 @@ TEST(CoAPetBattlesAllyDirector, RebuildsTheKitWhenThePetLevels)
     EXPECT_EQ(arena.world.kitsBuilt, 2);
     arena.Rounds(1);
     EXPECT_EQ(arena.world.kitsBuilt, 2);
+}
+
+TEST(CoAPetBattlesAllyDirector, AllyWithoutRunesUnchanged)
+{
+    Arena arena;
+    arena.Rounds(2);
+    EXPECT_EQ(arena.world.Amounts('S'), (std::vector<uint32_t> { Hit(20, 2500), Hit(20, 2500) }));
+}
+
+TEST(CoAPetBattlesAllyDirector, AllyRunesScaleStrikeAndHeal)
+{
+    Arena arena;
+    arena.world.runes.powerRatio = 1.5;
+    arena.world.runes.speedRatio = 1.2;
+    arena.world.runes.healthRatio = 1.1;
+    arena.Rounds(1);
+    EXPECT_EQ(arena.world.Amounts('S'), std::vector<uint32_t> { Hit(20, 2500 * 1.5 * 1.2) });
+
+    Arena hurt;
+    hurt.world.health = 79;
+    hurt.world.runes = arena.world.runes;
+    hurt.Rounds(1);
+    EXPECT_EQ(hurt.world.Amounts('H'), std::vector<uint32_t> { 1650 });
+}
+
+TEST(CoAPetBattlesAllyDirector, AllyRunesAddCritChanceAndDamage)
+{
+    Arena arena;
+    arena.world.runes.critChance = 100;
+    arena.world.runes.critDamage = 50;
+    arena.Rounds(1);
+    ASSERT_EQ(arena.world.Count('S'), 1u);
+    EXPECT_TRUE(arena.world.calls.front().crit);
+    EXPECT_EQ(arena.world.calls.front().amount, Hit(20, 2500 * 2.5));
+}
+
+TEST(CoAPetBattlesAllyDirector, AllyRuneModsRefreshOnlyWhenIdle)
+{
+    Arena arena;
+    arena.world.runes.powerRatio = 2;
+    arena.Rounds(1);
+    arena.world.runes.powerRatio = 3;
+    arena.Rounds(1);
+    EXPECT_EQ(arena.world.Amounts('S'), (std::vector<uint32_t> { Hit(20, 5000), Hit(20, 5000) }));
+    arena.world.target.reset();
+    arena.Rounds(1);
+    arena.world.target = Mob;
+    arena.Rounds(1);
+    EXPECT_EQ(arena.world.Amounts('S').back(), Hit(20, 7500));
 }

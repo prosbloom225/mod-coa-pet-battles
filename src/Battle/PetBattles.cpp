@@ -954,6 +954,33 @@ namespace CoAPetBattles::Battle
             return pet ? std::make_pair(double(pet->level), double(pet->quality)) : std::make_pair(1.0, 1.0);
         }
 
+        Ally::AllyRuneMods Runes(uint64_t character) const override
+        {
+            Ally::AllyRuneMods mods;
+            Store::OwnedPet const* pet = OwnedFollower(character);
+            Store::RuneCollection* runes = sPetRunes->For(Find(character));
+            std::shared_ptr<Engine::Catalog const> catalog = sPetBattleData->Catalog();
+            Engine::SpeciesDef const* def = pet && catalog ? catalog->Species(pet->species) : nullptr;
+            if (!runes || !def)
+                return mods;
+            uint8_t const maxLevel = catalog->Config().maxLevel;
+            uint8_t const level = std::min<uint8_t>(pet->level, maxLevel);
+            Engine::PetRuneBonus const bonus = Engine::ComputeBonus(sPetBattleData->Data().runes,
+                sPetBattleData->Runes(), runes->EquippedOn(pet->id), level);
+            if (bonus.Empty())
+                return mods;
+            Engine::Stats const base = Engine::StatsForPet(*def, level, pet->quality, maxLevel, pet->breed);
+            Engine::Stats const runed = Engine::ApplyStats(base, bonus, {});
+            auto const ratio = [](double after, double before) { return before > 0 ? after / before : 1.0; };
+            mods.powerRatio = ratio(runed.power, base.power);
+            mods.speedRatio = ratio(runed.speed, base.speed);
+            mods.healthRatio = ratio(runed.health, base.health);
+            mods.critChance = bonus.critChance;
+            mods.critDamage = bonus.critDamage;
+            mods.accuracy = bonus.accuracy;
+            return mods;
+        }
+
         void Strike(uint64_t character, uint64_t handle, uint64_t target, uint32_t amount, bool crit,
             uint32_t visualSpell, bool ranged, bool closeIn) override
         {

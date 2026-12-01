@@ -46,6 +46,7 @@ namespace CoAPetBattles::Ally
     {
         entry.state = RotationState();
         entry.engaged = false;
+        entry.runes.reset();
         _world.Follow(character, handle);
     }
 
@@ -73,6 +74,9 @@ namespace CoAPetBattles::Ally
             return Idle(character, handle, entry);
 
         entry.engaged = true;
+        if (!entry.runes)
+            entry.runes = _world.Runes(character);
+        AllyRuneMods const mods = *entry.runes;
         bool const hurt = _world.HealthPercent(character) < _settings.healBelowPercent;
         RoundAction const action = Step(*entry.kit, entry.state, hurt, _rng);
         double itemLevel = 0;
@@ -81,22 +85,25 @@ namespace CoAPetBattles::Ally
         if (action.healPoints > 0 && hurt)
         {
             uint32_t const amount = uint32_t(std::lround(action.healPoints * HealPerPoint(_settings, itemLevel) *
-                factor));
+                factor * mods.powerRatio * mods.healthRatio));
             if (amount)
                 _world.Heal(character, handle, amount, action.visualSpell);
         }
 
         if (action.damagePoints <= 0 || entry.pointsPerRound <= 0)
             return;
-        double const accuracy = action.accuracy + action.selfMods.accuracy;
+        double const accuracy = action.accuracy + action.selfMods.accuracy + mods.accuracy;
         if (accuracy < RollMax && _rng.Roll(1, RollMax) > accuracy)
             return;
         double const points = std::max(0.0, action.damagePoints * (1 + action.selfMods.dealtPercent / 100) *
             (1 + action.targetMods.takenPercent / 100) + action.targetMods.flatTaken);
         double const perPoint = PetDps(_settings, itemLevel) * _settings.roundSeconds / entry.pointsPerRound;
-        double const critChance = std::clamp(BaseCritChance + action.selfMods.critChance, 0.0, double(RollMax));
+        double const critChance = std::clamp(BaseCritChance + action.selfMods.critChance + mods.critChance, 0.0,
+            double(RollMax));
         bool const crit = critChance > 0 && _rng.Roll(1, RollMax) > RollMax - critChance;
-        uint32_t const amount = uint32_t(std::lround(points * perPoint * factor * (crit ? 2 : 1)));
+        double const critMultiplier = crit ? 2 + mods.critDamage / 100 : 1;
+        uint32_t const amount = uint32_t(std::lround(points * perPoint * factor * mods.powerRatio * mods.speedRatio *
+            critMultiplier));
         if (amount)
             _world.Strike(character, handle, *target, amount, crit, action.visualSpell, action.ranged, entry.closeIn);
     }

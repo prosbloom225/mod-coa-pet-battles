@@ -14,6 +14,16 @@
 
 namespace CoAPetBattles::Ally
 {
+    struct AllyRuneMods
+    {
+        double powerRatio = 1;
+        double speedRatio = 1;
+        double healthRatio = 1;
+        double critChance = 0;
+        double critDamage = 0;
+        double accuracy = 0;
+    };
+
     class AllyWorld
     {
     public:
@@ -28,6 +38,7 @@ namespace CoAPetBattles::Ally
             uint32_t visualSpell, bool ranged, bool closeIn) = 0;
         virtual void Heal(uint64_t character, uint64_t handle, uint32_t amount, uint32_t visualSpell) = 0;
         virtual void Follow(uint64_t character, uint64_t handle) = 0;
+        virtual AllyRuneMods Runes(uint64_t) const { return {}; }
     };
 
     struct AllyStatus
@@ -58,6 +69,7 @@ namespace CoAPetBattles::Ally
             bool closeIn = false;
             RotationState state;
             bool engaged = false;
+            std::optional<AllyRuneMods> runes;
         };
 
         void Act(uint64_t character, uint64_t handle, Entry& entry);
