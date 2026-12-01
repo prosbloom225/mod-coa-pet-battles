@@ -116,12 +116,12 @@ TEST(CoAPetBattlesProtocol, RuneMessageFormat)
     rune.main = RuneStat::Spd;
     rune.innate = Engine::RuneSub { RuneStat::CritRate, 5, 1 };
     rune.subs = { { RuneStat::Acc, 12, 2 } };
-    EXPECT_EQ(RuneMessage(Data(), rune), "3,4,2,6,9,7,25,8,5,11,12,2,0,0,0,0,0,0,0,0,0,0,101");
+    EXPECT_EQ(RuneMessage(Data(), rune), "3,4,2,6,9,7,25,8,5,11,12,2,0,0,0,0,0,0,0,0,0,0,101,77");
     rune.locked = true;
     rune.innate.reset();
     rune.subs.clear();
     rune.petId = 0;
-    EXPECT_EQ(RuneMessage(Data(), rune), "3,4,2,6,9,7,25,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0");
+    EXPECT_EQ(RuneMessage(Data(), rune), "3,4,2,6,9,7,25,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0");
 }
 
 TEST(CoAPetBattlesProtocol, MalformedPayloadsAreIgnored)

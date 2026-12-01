@@ -4,6 +4,7 @@
 ## Dependencies: AcoreLib
 ## SavedVariables: WotlkPetsDB
 Pets.lua
+Runes.lua
 PetDex.lua
 ZoneLevels.lua
 MapLevels.lua

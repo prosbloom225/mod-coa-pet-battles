@@ -7,7 +7,56 @@ from pathlib import Path
 CLIENT = Path(__file__).resolve().parents[2] / 'client'
 ADDONS = CLIENT / 'AddOns'
 MANIFEST = CLIENT / 'MANIFEST.sha256'
-COA_ADDON_CHANGES = {'AddOns/wotlk_pets/Pets.lua', 'AddOns/wotlk_petbattle/Battle.lua'}
+COA_ADDON_CHANGES = {'AddOns/wotlk_pets/Pets.lua', 'AddOns/wotlk_petbattle/Battle.lua', 'AddOns/wotlk_pets/Runes.lua',
+                     'AddOns/wotlk_pets/wotlk_pets.toc'}
+OPENERS = {'function', 'if', 'do', 'repeat'}
+CLOSERS = {'end', 'until'}
+
+
+def lua_words(text):
+    words = []
+    position = 0
+    while position < len(text):
+        if text.startswith('--', position):
+            long = re.match(r'--\[(=*)\[', text[position:])
+            if long:
+                position = text.index(']' + long.group(1) + ']', position) + len(long.group(1)) + 2
+            else:
+                newline = text.find('\n', position)
+                position = len(text) if newline < 0 else newline
+            continue
+        long = re.match(r'\[(=*)\[', text[position:])
+        if long:
+            position = text.index(']' + long.group(1) + ']', position) + len(long.group(1)) + 2
+            continue
+        char = text[position]
+        if char in '"\'':
+            position += 1
+            while text[position] != char:
+                if text[position] == '\n':
+                    raise ValueError(f'unterminated string at {position}')
+                position += 2 if text[position] == '\\' else 1
+            position += 1
+            continue
+        word = re.match(r'[A-Za-z_]\w*', text[position:])
+        if word:
+            words.append(word.group(0))
+            position += len(word.group(0))
+            continue
+        position += 1
+    return words
+
+
+def lua_blocks_balance(text):
+    depth = 0
+    for word in lua_words(text):
+        if word in OPENERS:
+            depth += 1
+        elif word in CLOSERS:
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
 
 
 def manifest():
@@ -46,6 +95,19 @@ class ClientAddonsTest(unittest.TestCase):
             sent |= set(re.findall(r'Send\("(pb[jt])", "(\w+)"', path.read_text(encoding='utf-8')))
         gm_tools = {('pbt', 'fx'), ('pbt', 'trace'), ('pbt', 'bad')}
         self.assertEqual(sorted(sent - gm_tools - forwarded), [])
+
+    def test_lua_blocks_balance(self):
+        for path in ADDONS.rglob('*.lua'):
+            self.assertTrue(lua_blocks_balance(path.read_text(encoding='utf-8')), path.name)
+
+    def test_block_checker_catches_a_missing_end(self):
+        self.assertTrue(lua_blocks_balance('local function f() if x then return "end" end end -- end'))
+        self.assertFalse(lua_blocks_balance('local function f() if x then return 1 end'))
+        self.assertFalse(lua_blocks_balance('for i = 1, 2 do end end'))
+
+    def test_rune_tab_is_loaded_after_the_journal(self):
+        lines = (ADDONS / 'wotlk_pets' / 'wotlk_pets.toc').read_text(encoding='utf-8').splitlines()
+        self.assertLess(lines.index('Pets.lua'), lines.index('Runes.lua'))
 
     def test_matches_upstream_when_available(self):
         upstream = os.environ.get('PET_BATTLES_UPSTREAM')

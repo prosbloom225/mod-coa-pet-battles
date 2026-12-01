@@ -23,6 +23,7 @@ namespace CoAPetBattles::Protocol
 
     bool IsRuneAction(std::string_view action);
     std::string RuneMessage(Engine::RuneData const& data, Engine::Rune const& rune);
+    uint32_t RuneEfficiency(Engine::RuneData const& data, Engine::Rune const& rune);
     std::string RuneStatsMessage(Engine::Catalog const& catalog, Engine::RuneData const& data,
         Engine::RuneSettings const& settings, Store::RuneCollection const& runes, Store::OwnedPet const& pet);
     bool HandleRuneMessage(Engine::Catalog const& catalog, Engine::RuneData const& data,

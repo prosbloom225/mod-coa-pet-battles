@@ -1,4 +1,4 @@
--- Pet Journal: owned battle pets (Pets tab) and team setup (Teams tab). Server module "pbj" (scripts/pb_store.lua).  /pets
+-- Pet Journal: owned battle pets (Pets tab), team setup (Teams tab) and runes (Runes tab, Runes.lua). Server module "pbj" (scripts/pb_store.lua).  /pets
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local BACKDROP = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border",
                    tile = true, tileSize = 32, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } }
@@ -17,7 +17,7 @@ local QNAMECOL = {}; for q = 1, 4 do QNAMECOL[q] = QHEX[q] .. QNAME[q] .. "|r" e
 
 
 local S = { pets = {}, abil = {}, teams = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 } }, active = 1, follow = 0, sel = nil, tab = 1, primed = false, filter = "", asked = {}, family = {}, qual = {}, zone = nil, view = "collected", drag = nil }
-local frame, rowsHolder, rows, scroll, search, tabs, paneP, paneT, model, modelFor
+local frame, rowsHolder, rows, scroll, search, tabs, paneP, paneT, paneR, model, modelFor
 local Bind   -- fills the few row frames that are on screen (the list is VIRTUAL: 1,849 species never become 1,849 frames)
 local ROW_H, ROW_FRAMES = 42, 20   -- the list area shows ~7.5 rows; 20 frames cover it with room to spare (still 90x fewer than the old one-frame-per-species list)
 local function ShowIf(f, c) if c then f:Show() else f:Hide() end end
@@ -210,7 +210,7 @@ local function Row(i)
     r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); r.sub:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, 2)
     r.lvl = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); r.lvl:SetPoint("RIGHT", -8, 0)
     r:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
-    r:SetScript("OnClick", function(self) S.sel = self.sp; S.tab = 1; S.asked[self.sp] = nil; Refresh() end)
+    r:SetScript("OnClick", function(self) S.sel = self.sp; if S.tab ~= 3 then S.tab = 1 end; S.asked[self.sp] = nil; Refresh() end)
     r:SetScript("OnEnter", function(self) local p = PetOf(self.sp); if p then PetTip(self, p, self.sp) end end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r:RegisterForDrag("LeftButton")
@@ -491,9 +491,9 @@ function Refresh()
     frame.count:SetText(#list == total and (total .. " pets") or (#list .. " of " .. total .. " pets"))
     S.emptyTxt:SetText(#list > 0 and "" or (total == 0 and "You have no battle pets yet. Capture wild pets in battle." or "No pet matches the filters. Use Clear filters."))
     for _, dd in ipairs(filterBtns) do dd.Text() end
-    ShowIf(paneP, S.tab == 1); ShowIf(paneT, S.tab == 2)
+    ShowIf(paneP, S.tab == 1); ShowIf(paneT, S.tab == 2); if paneR then ShowIf(paneR, S.tab == 3) end
     for i, t in ipairs(tabs) do if i == S.tab then t:LockHighlight() else t:UnlockHighlight() end end
-    if S.tab == 1 then RefreshPets() else RefreshTeams() end
+    if S.tab == 1 then RefreshPets() elseif S.tab == 2 then RefreshTeams() elseif WotlkRunes then WotlkRunes.Refresh() end
 end
 
 local function Build()
@@ -507,11 +507,12 @@ local function Build()
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -4, -4)
     frame.count = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); frame.count:SetTextColor(0.75, 0.75, 0.75); frame.count:SetPoint("BOTTOMLEFT", 26, 20)
     tabs = {}
-    for i, name in ipairs({ "Pets", "Teams" }) do
-        local t = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate"); t:SetSize(100, 24); t:SetPoint("TOPRIGHT", -40 - (2 - i) * 106, -16); t:SetText(name)
-        t:SetScript("OnClick", function() S.tab = i; Refresh() end); tabs[i] = t
+    for i, name in ipairs({ "Pets", "Teams", "Runes" }) do
+        local t = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate"); t:SetSize(100, 24); t:SetPoint("TOPRIGHT", -40 - (3 - i) * 106, -16); t:SetText(name)
+        t:SetScript("OnClick", function() S.tab = i; if i == 3 and WotlkRunes then WotlkRunes.Open() end; Refresh() end); tabs[i] = t
     end
     BuildList(); BuildPets(); BuildTeams()
+    if WotlkRunes then paneR = WotlkRunes.Build(frame, S) end
 end
 
 -- The server answers "list" with ONE message per pet (1,500 pets = 1,500 messages): redraw once at "done", not once per message (that froze the client for seconds).

@@ -106,7 +106,27 @@ namespace CoAPetBattles::Protocol
             std::to_string(rune.grade) + "," + std::to_string(rune.level) + "," + std::to_string(uint32_t(rune.main)) +
             "," + std::to_string(Engine::MainValue(data, rune.main, rune.grade, rune.level)) + "," + innate + "," +
             sub(subs[0]) + "," + sub(subs[1]) + "," + sub(subs[2]) + "," + sub(subs[3]) + "," +
-            (rune.locked ? "1" : "0") + "," + std::to_string(rune.petId);
+            (rune.locked ? "1" : "0") + "," + std::to_string(rune.petId) + "," +
+            std::to_string(RuneEfficiency(data, rune));
+    }
+
+    uint32_t RuneEfficiency(Engine::RuneData const& data, Engine::Rune const& rune)
+    {
+        double rolled = 0;
+        double best = 0;
+        auto const add = [&](Engine::RuneSub const& sub)
+        {
+            auto const range = data.sub.find({ sub.stat, rune.grade });
+            if (range == data.sub.end() || sub.rolls == 0)
+                return;
+            rolled += sub.value;
+            best += double(range->second.max) * sub.rolls;
+        };
+        if (rune.innate)
+            add(*rune.innate);
+        for (Engine::RuneSub const& sub : rune.subs)
+            add(sub);
+        return best > 0 ? uint32_t(std::floor(rolled / best * 100 + 0.5)) : 0;
     }
 
     std::string RuneStatsMessage(Engine::Catalog const& catalog, Engine::RuneData const& data,
