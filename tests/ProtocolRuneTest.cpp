@@ -194,3 +194,28 @@ TEST(CoAPetBattlesProtocol, RuneErrorsAreReported)
     EXPECT_FALSE(desk.Send("requip2", "2,101"));
     EXPECT_EQ(desk.client.Of("rerr2").back(), "InBattle");
 }
+
+TEST(CoAPetBattlesProtocol, RuneStatsMessageCarriesEveryRuneStat)
+{
+    Rune crit = Stored(9, 4, 101);
+    crit.main = RuneStat::CritRate;
+    crit.level = 15;
+    crit.subs = { { RuneStat::DefPct, 8, 1 }, { RuneStat::Res, 5, 1 } };
+    Store::RuneCollection runes(7, { crit });
+    Store::Journal const journal = Pets();
+    std::string const message = RuneStatsMessage(Catalog(), Data(), Engine::RuneSettings(), runes, *journal.Pet(101));
+    std::vector<std::string> fields;
+    for (size_t at = 0; at <= message.size();)
+    {
+        size_t const comma = std::min(message.find(',', at), message.size());
+        fields.push_back(message.substr(at, comma - at));
+        at = comma + 1;
+    }
+    ASSERT_EQ(fields.size(), 9u);
+    EXPECT_EQ(fields[0], "101");
+    EXPECT_EQ(fields[4], "2.9");
+    EXPECT_EQ(fields[5], "20.9");
+    EXPECT_EQ(fields[6], "0.0");
+    EXPECT_EQ(fields[7], "0.0");
+    EXPECT_EQ(fields[8], "1.8");
+}

@@ -19,13 +19,33 @@ local RCOL = { [0] = { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.2
 local RHEX = { [0] = "|cffffffff", "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000" }
 local COST = { 1, 1, 1, 2, 3, 4 }
 local TOKEN = { 1, 1, 2, 3, 4, 5 }
-local ROWS, ROW_H = 7, 18
+local ROWS, ROW_H = 12, 18
+local BACKDROP = { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 32, edgeSize = 16,
+    insets = { left = 4, right = 4, top = 4, bottom = 4 } }
+local STAT_ROWS = { "Health", "Power", "Speed", "Defense", "Crit chance", "Crit damage", "Accuracy", "Resist" }
 
 local R = { runes = {}, rod = 0, stats = {}, sel = nil, list = {}, synced = false,
     f = { set = 0, slot = 0, grade = 0, rarity = -1, main = 0, sub = 0, subMin = 0, where = 0, locked = 0, sort = 1 } }
 local J, pane, drop
 
 local function Num(x) return tonumber(x) or 0 end
+local function Tenth(x) return string.format("%.1f", x) end
+local function Gain(base, runed)
+    if not runed or runed == base then return tostring(base) end
+    return base .. " |cff66ff66-> " .. runed .. "|r"
+end
+local function Bonus(x) return x > 0 and ("|cff66ff66+" .. Tenth(x) .. "%|r") or "0%" end
+local function StatValues(p, st)
+    if not p then return {} end
+    st = st or {}
+    local def, crit, cd = st.defense or 0, st.crit or 0, st.critDamage or 0
+    local taken = def > 0 and ("  |cff999999(-" .. Tenth((1 - 1 / (1 + def / 100)) * 100) .. "% taken)|r") or ""
+    return { Gain(p.hp, st.health), Gain(p.dmg, st.power), Gain(p.speed or 0, st.speed), Bonus(def) .. taken,
+        Gain("5%", crit > 0 and (Tenth(5 + crit) .. "%") or nil),
+        Gain("x2.00", cd > 0 and ("x" .. string.format("%.2f", 2 + cd / 100)) or nil),
+        Bonus(st.accuracy or 0), Bonus(st.resist or 0) }
+end
 local function Rarity(r) return #r.subs end
 local function StatText(stat, value)
     return (STATS[stat] or "?") .. " +" .. value .. (PERCENT[stat] and "%" or "")
@@ -191,11 +211,20 @@ local Redraw
 local function Build(frame, journal)
     J = journal
     pane = CreateFrame("Frame", nil, frame); pane:SetPoint("TOPLEFT", 296, -62); pane:SetPoint("BOTTOMRIGHT", -20, 16)
-    pane.title = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); pane.title:SetPoint("TOPLEFT", 4, -2)
-    pane.rod = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); pane.rod:SetPoint("TOPRIGHT", -4, -4)
+    local side = CreateFrame("Frame", nil, frame); side:SetWidth(280)
+    side:SetPoint("TOPRIGHT", frame, "TOPLEFT", 6, 0); side:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", 6, 0)
+    side:SetBackdrop(BACKDROP); side:Hide(); pane.side = side
+    side.bg = side:CreateTexture(nil, "BACKGROUND"); side.bg:SetPoint("TOPLEFT", 4, -4)
+    side.bg:SetPoint("BOTTOMRIGHT", -4, 4); side.bg:SetTexture(WHITE); side.bg:SetVertexColor(0.07, 0.06, 0.05, 0.96)
+    pane:SetScript("OnShow", function() side:Show() end)
+    pane:SetScript("OnHide", function() side:Hide() end)
+    pane.title = side:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); pane.title:SetPoint("TOPLEFT", 18, -20)
+    pane.title:SetWidth(244); pane.title:SetJustifyH("LEFT")
+    pane.rod = side:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); pane.rod:SetPoint("TOPLEFT", 18, -44)
     pane.slots = {}
     for i = 1, 6 do
-        local b = CreateFrame("Button", nil, pane); b:SetSize(56, 40); b:SetPoint("TOPLEFT", 4 + (i - 1) * 60, -28)
+        local b = CreateFrame("Button", nil, side); b:SetSize(78, 40)
+        b:SetPoint("TOPLEFT", 18 + ((i - 1) % 3) * 82, -66 - math.floor((i - 1) / 3) * 44)
         b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetTexture(WHITE)
         b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.text:SetAllPoints()
         b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -204,19 +233,33 @@ local function Build(frame, journal)
             if button == "RightButton" then AcoreLib.Send("pbj", "runequip2", tostring(self.rune.id))
             else R.sel = self.rune.id; Redraw() end
         end)
-        b:SetScript("OnEnter", function(self) if self.rune then Tip(self, self.rune) end end)
+        b:SetScript("OnEnter", function(self)
+            if not self.rune then return end
+            Tip(self, self.rune); GameTooltip:AddLine("Right-click to unequip.", 0.6, 0.6, 0.6); GameTooltip:Show()
+        end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         pane.slots[i] = b
     end
-    pane.stats = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pane.stats:SetPoint("TOPLEFT", 4, -74); pane.stats:SetJustifyH("LEFT")
-    pane.sets = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pane.sets:SetPoint("TOPLEFT", 4, -90); pane.sets:SetWidth(470); pane.sets:SetJustifyH("LEFT")
+    pane.statRows = {}
+    for i, label in ipairs(STAT_ROWS) do
+        local y = -164 - (i - 1) * 18
+        local name = side:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); name:SetPoint("TOPLEFT", 18, y)
+        name:SetText(label)
+        local value = side:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        value:SetPoint("TOPRIGHT", -18, y); value:SetJustifyH("RIGHT")
+        pane.statRows[i] = value
+    end
+    pane.sets = side:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    pane.sets:SetPoint("TOPLEFT", 18, -324); pane.sets:SetWidth(244); pane.sets:SetJustifyH("LEFT")
+    pane.note = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    pane.note:SetPoint("BOTTOMLEFT", 18, 18); pane.note:SetWidth(244); pane.note:SetJustifyH("LEFT")
+    pane.note:SetText("Team set bonuses (Fight, Determination, Enhance, Accuracy, Tolerance) apply in battle and "
+        .. "are not included here.")
 
     pane.filters = {}
     for i, def in ipairs(FILTERS) do
         local dd = CreateFrame("Frame", "WotlkRunesFilter" .. i, pane, "UIDropDownMenuTemplate")
-        dd:SetPoint("TOPLEFT", -12 + ((i - 1) % 3) * 158, -106 - math.floor((i - 1) / 3) * 28)
+        dd:SetPoint("TOPLEFT", -12 + ((i - 1) % 3) * 158, -2 - math.floor((i - 1) / 3) * 28)
         UIDropDownMenu_SetWidth(dd, 120)
         UIDropDownMenu_Initialize(dd, function()
             for v = def.min or 0, def.max do
@@ -229,7 +272,7 @@ local function Build(frame, journal)
         dd.def = def; pane.filters[i] = dd
     end
     local minLabel = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    minLabel:SetPoint("TOPLEFT", 6, -196); minLabel:SetText("Substat at least")
+    minLabel:SetPoint("TOPLEFT", 6, -92); minLabel:SetText("Substat at least")
     local min = CreateFrame("EditBox", nil, pane, "InputBoxTemplate"); min:SetSize(40, 18); min:SetAutoFocus(false)
     min:SetPoint("LEFT", minLabel, "RIGHT", 10, 0); min:SetNumeric(true); min:SetText("0")
     min:SetScript("OnTextChanged", function(self) R.f.subMin = Num(self:GetText()); Redraw() end)
@@ -247,7 +290,7 @@ local function Build(frame, journal)
         min:SetText("0"); Redraw()
     end)
 
-    local list = CreateFrame("Frame", nil, pane); list:SetPoint("TOPLEFT", 0, -218); list:SetSize(470, ROWS * ROW_H)
+    local list = CreateFrame("Frame", nil, pane); list:SetPoint("TOPLEFT", 0, -114); list:SetSize(470, ROWS * ROW_H)
     pane.scroll = CreateFrame("ScrollFrame", "WotlkRunesScroll", list, "FauxScrollFrameTemplate")
     pane.scroll:SetAllPoints()
     pane.scroll:SetScript("OnVerticalScroll", function(self, offset)
@@ -269,28 +312,28 @@ local function Build(frame, journal)
     pane.empty = list:CreateFontString(nil, "OVERLAY", "GameFontDisable"); pane.empty:SetPoint("CENTER")
 
     pane.card = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    pane.card:SetPoint("TOPLEFT", 4, -352); pane.card:SetWidth(250); pane.card:SetJustifyH("LEFT")
+    pane.card:SetPoint("TOPLEFT", 4, -340); pane.card:SetWidth(250); pane.card:SetJustifyH("LEFT")
     local function Button(label, x, y, width, onClick)
         local b = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate"); b:SetSize(width or 104, 22)
         b:SetPoint("TOPLEFT", x, y); b:SetText(label); b:SetScript("OnClick", onClick); return b
     end
     local function Selected() return R.sel and R.runes[R.sel] end
-    pane.up1 = Button("+1", 262, -352, 104, function() local r = Selected(); if r then PowerUp(r, r.level + 1) end end)
-    pane.upTo = Button("+3", 368, -352, 104, function()
+    pane.up1 = Button("+1", 262, -340, 104, function() local r = Selected(); if r then PowerUp(r, r.level + 1) end end)
+    pane.upTo = Button("+3", 368, -340, 104, function()
         local r = Selected(); if r then PowerUp(r, NextMilestone(r.level) or 15) end
     end)
-    pane.equip = Button("Equip", 262, -378, 104, function()
+    pane.equip = Button("Equip", 262, -366, 104, function()
         local r = Selected(); if not r then return end
         if r.pet ~= 0 and r.pet == (J.sel or 0) then AcoreLib.Send("pbj", "runequip2", tostring(r.id))
         elseif J.sel and J.pets[J.sel] then AcoreLib.Send("pbj", "requip2", r.id .. "," .. J.sel) end
     end)
-    pane.lock = Button("Lock", 368, -378, 104, function()
+    pane.lock = Button("Lock", 368, -366, 104, function()
         local r = Selected(); if r then AcoreLib.Send("pbj", "rlock2", r.id .. "," .. (r.locked and 0 or 1)) end
     end)
-    pane.sell = Button("Sell", 262, -404, 104, function()
+    pane.sell = Button("Sell", 262, -392, 104, function()
         local r = Selected(); if r then StaticPopup_Show("WOTLK_RUNES_SELL", "1 rune", Refund(r), { r.id }) end
     end)
-    pane.bulk = Button("Sell filtered", 368, -404, 104, function()
+    pane.bulk = Button("Sell filtered", 368, -392, 104, function()
         local ids, total = {}, 0
         for _, r in ipairs(R.list) do
             if r.pet == 0 and not r.locked then ids[#ids + 1] = r.id; total = total + Refund(r) end
@@ -305,7 +348,7 @@ Redraw = function()
     if not pane or not pane:IsShown() then return end
     local petId = J.sel and J.sel > 0 and J.pets[J.sel] and J.sel or nil
     local p = petId and J.pets[petId]
-    pane.title:SetText(p and (p.name .. "  |cff999999L" .. p.level .. "|r") or "Select a pet on the left")
+    pane.title:SetText(p and (p.name .. "  |cff999999L" .. p.level .. "|r") or "Select a pet in the list")
     pane.rod:SetText("Runes of Descension: |cffffd100" .. R.rod .. "|r")
     local equipped = Equipped(petId or 0)
     local worn = {}
@@ -320,20 +363,11 @@ Redraw = function()
             b.bg:SetVertexColor(0.15, 0.15, 0.15, 0.9); b.text:SetText(i .. "\n|cff666666empty|r")
         end
     end
-    local st = petId and R.stats[petId]
-    if p then
-        local function Pair(label, base, runed)
-            local gain = runed and runed ~= base and (" |cff66ff66-> " .. runed .. "|r") or ""
-            return label .. " " .. base .. gain
-        end
-        pane.stats:SetText(Pair("Health", p.hp, st and st.health) .. "   " .. Pair("Power", p.dmg, st and st.power) ..
-            "   " .. Pair("Speed", p.speed or 0, st and st.speed))
-    else
-        pane.stats:SetText("")
-    end
+    local values = StatValues(p, petId and R.stats[petId])
+    for i, value in ipairs(pane.statRows) do value:SetText(values[i] or "") end
     local sets = {}
     for _, set in ipairs(ActiveSets(worn)) do sets[#sets + 1] = SETS[set] .. " (" .. BONUS[set] .. ")" end
-    pane.sets:SetText(#sets > 0 and ("|cffffd100Sets:|r " .. table.concat(sets, ", ")) or "|cff999999No set bonus|r")
+    pane.sets:SetText(#sets > 0 and ("|cffffd100Sets|r\n" .. table.concat(sets, "\n")) or "|cff999999No set bonus|r")
 
     for _, dd in ipairs(pane.filters) do UIDropDownMenu_SetText(dd, dd.def.name(R.f[dd.def.key])) end
     R.list = Sorted()
@@ -421,8 +455,12 @@ AcoreLib.On("pbj", "rgone2", function(p)
 end)
 AcoreLib.On("pbj", "rod2", function(p) R.rod = Num(p); Redraw() end)
 AcoreLib.On("pbj", "rstat2", function(p)
-    local id, h, pw, sp = p:match("^(%d+),(%d+),(%d+),(%d+)$")
-    if id then R.stats[Num(id)] = { health = Num(h), power = Num(pw), speed = Num(sp) }; Redraw() end
+    local f = {}
+    for v in p:gmatch("[^,]+") do f[#f + 1] = Num(v) end
+    if #f < 4 then return end
+    R.stats[f[1]] = { health = f[2], power = f[3], speed = f[4], defense = f[5] or 0, crit = f[6] or 0,
+        critDamage = f[7] or 0, accuracy = f[8] or 0, resist = f[9] or 0 }
+    Redraw()
 end)
 AcoreLib.On("pbj", "rerr2", function(p)
     local text = ({ Locked = "That rune is locked.", Equipped = "Unequip that rune first.",

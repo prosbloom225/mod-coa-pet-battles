@@ -47,6 +47,12 @@ namespace CoAPetBattles::Protocol
             return std::to_string(static_cast<int64_t>(std::floor(value + 0.5)));
         }
 
+        std::string Tenths(double value)
+        {
+            int64_t const tenths = static_cast<int64_t>(std::floor(value * 10 + 0.5));
+            return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10);
+        }
+
         struct Desk
         {
             Engine::Catalog const& catalog;
@@ -136,10 +142,11 @@ namespace CoAPetBattles::Protocol
         uint8_t const level = std::min<uint8_t>(pet.level, catalog.Config().maxLevel);
         Engine::Stats const base = def ? Engine::StatsForPet(*def, level, pet.quality, catalog.Config().maxLevel,
             pet.breed) : Engine::Stats {};
-        Engine::Stats const runed = Engine::ApplyStats(base,
-            Engine::ComputeBonus(data, settings, runes.EquippedOn(pet.id), level), {});
+        Engine::PetRuneBonus const bonus = Engine::ComputeBonus(data, settings, runes.EquippedOn(pet.id), level);
+        Engine::Stats const runed = Engine::ApplyStats(base, bonus, {});
         return std::to_string(pet.id) + "," + Whole(runed.health) + "," + Whole(runed.power) + "," +
-            Whole(runed.speed);
+            Whole(runed.speed) + "," + Tenths(bonus.defensePct) + "," + Tenths(bonus.critChance) + "," +
+            Tenths(bonus.critDamage) + "," + Tenths(bonus.accuracy) + "," + Tenths(bonus.resist);
     }
 
     bool HandleRuneMessage(Engine::Catalog const& catalog, Engine::RuneData const& data,
