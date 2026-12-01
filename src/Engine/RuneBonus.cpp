@@ -131,7 +131,10 @@ namespace CoAPetBattles::Engine
                 AddTeamSet(bonus.team, id, set.value * settings.k);
             else if (set.effect != "none" && set.effect != "wildcard" &&
                 std::find(bonus.specialSets.begin(), bonus.specialSets.end(), id) == bonus.specialSets.end())
+            {
                 bonus.specialSets.push_back(id);
+                bonus.specialDefs.push_back(set);
+            }
         }
         return bonus;
     }

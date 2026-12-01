@@ -59,7 +59,7 @@ namespace CoAPetBattles::Engine
 
         double MagicCap(Pet const& p, double d)
         {
-            if (p.family == "Magic" && d > std::floor(p.max * 0.35))
+            if (p.family == "Magic" && PassiveActive(p) && d > std::floor(p.max * 0.35))
                 return std::floor(p.max * 0.35);
             return d;
         }
@@ -151,7 +151,7 @@ namespace CoAPetBattles::Engine
                         return;
                 }
             }
-            if (!final && !p.revived && (p.family == "Undead" || p.family == "Mechanical"))
+            if (!final && !p.revived && (p.family == "Undead" || p.family == "Mechanical") && PassiveActive(p))
             {
                 p.revived = true;
                 if (p.family == "Undead")
@@ -207,7 +207,7 @@ namespace CoAPetBattles::Engine
                 if (Has(a.states, "Add_FlatDamageTaken"))
                     t = t + a.states.at("Add_FlatDamageTaken") * (1 + a.pwr.value_or(0) / 20);
             States const* w = b.WeatherStates();
-            if (w && Has(*w, "Add_FlatDamageTaken") && tgt.family != "Elemental")
+            if (w && Has(*w, "Add_FlatDamageTaken") && (tgt.family != "Elemental" || !PassiveActive(tgt)))
                 t = t + w->at("Add_FlatDamageTaken");
             return LuaRound(t);
         }
@@ -215,7 +215,7 @@ namespace CoAPetBattles::Engine
         double WeatherBoost(Battle const& b, std::string const& fam, Pet const& pet)
         {
             States const* w = b.WeatherStates();
-            if (pet.family == "Elemental")
+            if (pet.family == "Elemental" && PassiveActive(pet))
                 return 0;
             if (w && Has(*w, "Mod_PetTypeDamageDealtPercent") &&
                 FamilyAt(Get(*w, "Mod_PetType_ID")).value_or("") == fam && !fam.empty())
@@ -225,7 +225,7 @@ namespace CoAPetBattles::Engine
 
         double WeatherBonus(Battle const& b, Pet const& pet, Pet const& tgt)
         {
-            if (!(b.resolving && b.weather) || pet.family == "Elemental")
+            if (!(b.resolving && b.weather) || (pet.family == "Elemental" && PassiveActive(pet)))
                 return 0;
             AbilityDef const* wab = Cat(b).Ability(b.weather->id);
             if (!wab)
@@ -243,9 +243,10 @@ namespace CoAPetBattles::Engine
         {
             std::string const fam = pet.useFam ? *pet.useFam : pet.family;
             double dealt = Mod(&b, pet, "Mod_DamageDealtPercent") + WeatherBoost(b, fam, pet);
-            if (pet.family == "Beast" && pet.hp < pet.max * 0.5)
+            if (pet.family == "Beast" && PassiveActive(pet) && pet.hp < pet.max * 0.5)
                 dealt += 25;
-            if (pet.family == "Dragonkin" && pet.dragonRound && b.resolving && *pet.dragonRound == b.round)
+            if (pet.family == "Dragonkin" && PassiveActive(pet) && pet.dragonRound && b.resolving &&
+                *pet.dragonRound == b.round)
                 dealt += 50;
             double const dealtTotal = std::max(1.0, Damage(points, pet.power, fam, EffFam(tgt), dealt,
                 Mod(&b, tgt, "Mod_DamageTakenPercent")) + Flat(b, tgt) + WeatherBonus(b, pet, tgt));
@@ -283,6 +284,46 @@ namespace CoAPetBattles::Engine
             SetFlag(e, "more", false);
             SetNumber(e, "counter", 1);
             ev.push_back(e);
+        }
+
+        Fx const* RuneCounterStrike(Pet const& pet)
+        {
+            PetAbility const* ability = pet.abil[0] ? &*pet.abil[0] : nullptr;
+            if (!ability || ability->turns.size() != 1 || ability->turns[0].fx.size() != 1 ||
+                !IsDamage(ability->turns[0].fx[0].prop))
+                return nullptr;
+            return &ability->turns[0].fx[0];
+        }
+
+        void RuneHitProcs(Battle& b, std::vector<Event>& ev, Side s, Pet& pet, Side o, int32_t oi, Pet& tgt, double dmg)
+        {
+            if (dmg <= 0)
+                return;
+            if (HasRuneSet(pet, RuneSet::Vampire) && pet.hp > 0)
+                DoHeal(b, ev, s, b.Active(s), std::floor(dmg * RuneSetValue(pet, RuneSet::Vampire) / 100));
+            if (tgt.hp <= 0)
+                return;
+            if (HasRuneSet(pet, RuneSet::Destroy))
+            {
+                double const cut = std::min(std::floor(dmg * RuneSetValue(pet, RuneSet::Destroy) / 100),
+                    std::floor(tgt.max * RuneSetChance(pet, RuneSet::Destroy) / 100));
+                if (cut > 0)
+                {
+                    tgt.baseMax = std::max(1.0, tgt.baseMax - cut);
+                    SyncMax(tgt);
+                }
+            }
+            if (HasRuneSet(pet, RuneSet::Despair) && Mod(&b, tgt, RuneStunImmuneState) <= 0 &&
+                !(tgt.family == "Critter" && PassiveActive(tgt)) &&
+                b.rng->Roll(1, 100) <= RuneSetChance(pet, RuneSet::Despair) && !RuneBlocksAura(b, ev, o, oi, pet))
+            {
+                double const rounds = std::max(1.0, RuneSetRounds(pet, RuneSet::Despair));
+                RuneAura(b, o, tgt, RuneStunAuraId, "Mechanic_IsStunned", rounds);
+                RuneAura(b, o, tgt, RuneStunImmuneAuraId, RuneStunImmuneState, rounds + 2);
+            }
+            if (HasRuneSet(pet, RuneSet::Seal) && b.rng->Roll(1, 100) <= RuneSetChance(pet, RuneSet::Seal) &&
+                !RuneBlocksAura(b, ev, o, oi, pet))
+                RuneAura(b, o, tgt, RuneSealAuraId, RuneSealedState, RuneSetRounds(pet, RuneSet::Seal));
         }
 
         bool Hit(Battle& b, std::vector<Event>& ev, Side s, Pet& pet, double points, double accuracy,
@@ -327,7 +368,8 @@ namespace CoAPetBattles::Engine
                 return false;
             }
             States const* ws = b.WeatherStates();
-            if (ws && Has(*ws, "Stat_Accuracy") && accuracy <= 100 && pet.family != "Elemental")
+            if (ws && Has(*ws, "Stat_Accuracy") && accuracy <= 100 &&
+                (pet.family != "Elemental" || !PassiveActive(pet)))
                 accuracy = accuracy + ws->at("Stat_Accuracy");
             double const auraAcc = Mod(&b, pet, "Stat_Accuracy");
             if (auraAcc != 0 && accuracy <= 100)
@@ -344,12 +386,15 @@ namespace CoAPetBattles::Engine
             if (crit)
                 dmg = dmg * (2 + Mod(&b, pet, RuneCritDamageState) / 100);
             dmg = MagicCap(tgt, dmg);
+            double const unshielded = dmg;
+            dmg = AbsorbDamage(tgt, dmg);
             if (Mod(&b, tgt, "unkillable") > 0 && tgt.hp - dmg < 1)
                 dmg = std::max(0.0, tgt.hp - 1);
             double const hpBefore = tgt.hp;
             tgt.hp = std::max(0.0, tgt.hp - dmg);
             tgt.lastTaken = dmg;
-            if (pet.family == "Dragonkin" && hpBefore >= tgt.max * 0.5 && tgt.hp < tgt.max * 0.5 && tgt.hp > 0)
+            if (pet.family == "Dragonkin" && PassiveActive(pet) && hpBefore >= tgt.max * 0.5 &&
+                tgt.hp < tgt.max * 0.5 && tgt.hp > 0)
                 pet.dragonRound = b.round + 1;
             Event e = MakeEvent("dmg");
             SetSide(e, "side", s);
@@ -364,8 +409,14 @@ namespace CoAPetBattles::Engine
                 SetNumber(e, "slot", *slot);
             SetFlag(e, "more", more);
             SetNumber(e, "counter", Matchup(pet.useFam ? *pet.useFam : pet.family, EffFam(tgt)));
+            if (unshielded > dmg)
+                SetNumber(e, "absorbed", unshielded - dmg);
+            if (b.runeCounter)
+                SetFlag(e, "runeCounter", true);
             ev.push_back(e);
-            if (pet.family == "Humanoid" && dmg > 0 && pet.hp > 0)
+            if (!b.runeCounter)
+                RuneHitProcs(b, ev, s, pet, o, oi, tgt, dmg);
+            if (pet.family == "Humanoid" && PassiveActive(pet) && dmg > 0 && pet.hp > 0)
                 DoHeal(b, ev, s, b.Active(s), std::floor(pet.max * 0.04), true);
             {
                 auto table = tgt.auras.Share();
@@ -449,6 +500,14 @@ namespace CoAPetBattles::Engine
             ConsumeAuras(tgt, 1);
             if (tgt.hp <= 0)
                 Faint(b, ev, o, oi);
+            else if (!b.runeCounter && dmg > 0 && pet.hp > 0 && HasRuneSet(tgt, RuneSet::Revenge) && !CantAct(&b, tgt))
+                if (Fx const* strike = RuneCounterStrike(tgt);
+                    strike && b.rng->Roll(1, 100) <= RuneSetChance(tgt, RuneSet::Revenge))
+                {
+                    b.runeCounter = true;
+                    Hit(b, ev, o, tgt, strike->p[0], strike->p[1], 1.0, false);
+                    b.runeCounter = false;
+                }
             return true;
         }
 

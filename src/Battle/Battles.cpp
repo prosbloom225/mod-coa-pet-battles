@@ -1231,6 +1231,7 @@ namespace CoAPetBattles::Battle
                 Engine::TeamRuneAura const team = Engine::SumTeam(bonuses);
                 for (size_t i = 0; i < mine.size(); ++i)
                     Engine::ApplyRunes(mine[i], bonuses[i], team);
+                Engine::ApplyTeamRunes(mine);
             }
         }
         if (mine.empty())

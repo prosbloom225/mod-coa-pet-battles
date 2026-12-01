@@ -11,11 +11,71 @@ namespace CoAPetBattles::Engine
             if (value != 0)
                 states[name] = value;
         }
+
+        double RuneState(Pet const& pet, std::string const& name)
+        {
+            double total = 0;
+            for (Aura const& aura : pet.auras)
+                if (IsRuneAura(aura.id))
+                    total += Get(aura.states, name);
+            return total;
+        }
+
+        Aura Timed(uint32_t id, std::string const& state, double value, double rounds)
+        {
+            Aura aura;
+            aura.id = id;
+            aura.left = rounds;
+            aura.states[state] = value;
+            return aura;
+        }
+
+        void Blocked(std::vector<Event>& events, Side side, int32_t index, Pet const& pet, char const* text)
+        {
+            Event event { "dodge", {} };
+            event.fields["side"] = SideName(side);
+            event.fields["idx"] = static_cast<double>(index);
+            event.fields["from"] = SideName(side == Side::P ? Side::E : Side::P);
+            event.fields["text"] = std::string(text);
+            event.fields["hp"] = pet.hp;
+            event.fields["max"] = pet.max;
+            events.push_back(event);
+        }
+    }
+
+    bool IsRuneAura(uint32_t id)
+    {
+        return id >= RuneAuraId && id <= RuneAuraLast;
     }
 
     std::string RuneSetState(uint8_t set)
     {
         return "Rune_Set_" + std::to_string(set);
+    }
+
+    bool HasRuneSet(Pet const& pet, uint8_t set)
+    {
+        return RuneState(pet, RuneSetState(set)) > 0;
+    }
+
+    double RuneSetValue(Pet const& pet, uint8_t set)
+    {
+        return RuneState(pet, RuneSetState(set) + "_Value");
+    }
+
+    double RuneSetChance(Pet const& pet, uint8_t set)
+    {
+        return RuneState(pet, RuneSetState(set) + "_Chance");
+    }
+
+    double RuneSetRounds(Pet const& pet, uint8_t set)
+    {
+        return RuneState(pet, RuneSetState(set) + "_Rounds");
+    }
+
+    bool PassiveActive(Pet const& pet)
+    {
+        return RuneState(pet, RuneSealedState) <= 0;
     }
 
     TeamRuneAura SumTeam(std::vector<PetRuneBonus> const& bonuses)
@@ -59,7 +119,31 @@ namespace CoAPetBattles::Engine
         SetState(aura.states, RuneResistState, bonus.resist + team.resist);
         for (uint8_t set : bonus.specialSets)
             aura.states[RuneSetState(set)] = 1;
+        for (RuneSetDef const& def : bonus.specialDefs)
+        {
+            SetState(aura.states, RuneSetState(def.id) + "_Value", def.value);
+            SetState(aura.states, RuneSetState(def.id) + "_Chance", def.chance);
+            SetState(aura.states, RuneSetState(def.id) + "_Rounds", def.rounds);
+        }
         pet.auras.push_back(aura);
+    }
+
+    void ApplyTeamRunes(std::vector<Pet>& team)
+    {
+        std::vector<Aura> shields;
+        for (Pet const& wearer : team)
+            if (HasRuneSet(wearer, RuneSet::Shield))
+                shields.push_back(Timed(RuneShieldAuraId, RuneAbsorbState,
+                    std::floor(wearer.max * RuneSetValue(wearer, RuneSet::Shield) / 100),
+                    std::max(1.0, RuneSetRounds(wearer, RuneSet::Shield))));
+        for (Pet& pet : team)
+        {
+            for (Aura const& shield : shields)
+                pet.auras.push_back(shield);
+            if (HasRuneSet(pet, RuneSet::Will))
+                pet.auras.push_back(Timed(RuneWillAuraId, RuneImmuneState, 1,
+                    std::max(1.0, RuneSetRounds(pet, RuneSet::Will))));
+        }
     }
 
     uint32_t SavedHealth(Pet const& pet)
@@ -67,5 +151,49 @@ namespace CoAPetBattles::Engine
         if (pet.runeHealth == 1 || pet.hp <= 0)
             return static_cast<uint32_t>(pet.hp);
         return static_cast<uint32_t>(std::max(1.0, std::floor(pet.hp / pet.runeHealth + 0.5)));
+    }
+
+    double AbsorbDamage(Pet& target, double damage)
+    {
+        for (Aura& aura : target.auras)
+        {
+            if (damage <= 0)
+                break;
+            if (aura.id != RuneShieldAuraId)
+                continue;
+            double& left = aura.states[RuneAbsorbState];
+            double const taken = std::min(left, damage);
+            left -= taken;
+            damage -= taken;
+        }
+        return damage;
+    }
+
+    bool RuneBlocksAura(Battle& battle, std::vector<Event>& events, Side side, int32_t index, Pet const& source)
+    {
+        Pet const& pet = battle.At(side, index);
+        if (RuneState(pet, RuneImmuneState) > 0)
+        {
+            Blocked(events, side, index, pet, "Immune!");
+            return true;
+        }
+        double const resistance = RuneState(pet, RuneResistState);
+        if (resistance <= 0)
+            return false;
+        double const resist = resistance - Mod(&battle, source, "Stat_Accuracy");
+        if (resist > 0 && battle.rng->Roll(1, 100) <= resist)
+        {
+            Blocked(events, side, index, pet, "Resisted!");
+            return true;
+        }
+        return false;
+    }
+
+    void RuneAura(Battle& battle, Side side, Pet& pet, uint32_t id, std::string const& state, double rounds)
+    {
+        Aura aura = Timed(id, state, 1, std::max(1.0, rounds));
+        if (battle.acted[static_cast<size_t>(side)])
+            aura.skip = battle.round;
+        pet.auras.push_back(aura);
     }
 }

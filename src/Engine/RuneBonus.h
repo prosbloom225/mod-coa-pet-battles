@@ -36,6 +36,7 @@ namespace CoAPetBattles::Engine
         double accuracy = 0;
         double resist = 0;
         std::vector<uint8_t> specialSets;
+        std::vector<RuneSetDef> specialDefs;
         TeamRuneAura team;
 
         bool Empty() const;
