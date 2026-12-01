@@ -803,6 +803,13 @@ namespace CoAPetBattles::Battle
                 _world.BossVictory(_character, _boss);
             if (win && _wild)
                 _world.WildVictory(_character);
+            if (win && (_wild || _boss))
+            {
+                double highest = 0;
+                for (Engine::Pet const& enemy : _eng.Team(Side::E))
+                    highest = std::max(highest, enemy.level);
+                _world.RuneVictory(_character, static_cast<uint8_t>(highest), _boss != 0);
+            }
             std::shared_ptr<Session> self = shared_from_this();
             _battles.GetScheduler().After(win ? 600 : 1200, [self, win]
             {

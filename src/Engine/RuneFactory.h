@@ -5,6 +5,7 @@
 #include "Engine/Rune.h"
 #include "Engine/RuneTypes.h"
 #include <cstdint>
+#include <string>
 
 namespace CoAPetBattles::Engine
 {
@@ -15,6 +16,7 @@ namespace CoAPetBattles::Engine
     uint32_t StepCost(RuneSettings const& settings, uint8_t grade, uint8_t toLevel);
     uint32_t SpentTo(RuneSettings const& settings, uint8_t grade, uint8_t level);
     uint32_t SellValue(RuneSettings const& settings, Rune const& rune);
+    std::string RuneTitle(RuneData const& data, Rune const& rune);
 }
 
 #endif

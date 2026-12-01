@@ -18,7 +18,11 @@
 #include "GameObject.h"
 #include "Group.h"
 #include "Item.h"
+#include "Battle/RuneRewards.h"
+#include "Chat.h"
 #include "Engine/PetFactory.h"
+#include "Engine/RuneFactory.h"
+#include "Mail.h"
 #include "PetBattleDataStore.h"
 #include "Present/Packets.h"
 #include "Player.h"
@@ -91,6 +95,54 @@ namespace CoAPetBattles::Battle
         size_t Index(Side side)
         {
             return side == Side::P ? 0 : 1;
+        }
+    }
+
+    namespace
+    {
+        uint32_t StoreInBags(Player* player, uint32_t item, uint32_t count)
+        {
+            ItemPosCountVec dest;
+            uint32 noSpace = 0;
+            player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, item, count, &noSpace);
+            uint32_t const stored = count - std::min(count, noSpace);
+            if (!stored || dest.empty())
+                return 0;
+            Item* added = player->StoreNewItem(dest, item, true);
+            if (!added)
+                return 0;
+            player->SendNewItem(added, stored, true, false);
+            return stored;
+        }
+
+        void MailItems(Player* player, uint32_t item, uint32_t count)
+        {
+            ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item);
+            if (!proto)
+                return;
+            CharacterDatabaseTransaction transaction = CharacterDatabase.BeginTransaction();
+            MailDraft draft("Runes of Descension", "Your bags were full after your pet battle, so your Runes of "
+                "Descension are enclosed.");
+            while (count)
+            {
+                uint32_t const stack = std::min(count, std::max<uint32_t>(1, proto->GetMaxStackSize()));
+                if (Item* mailed = Item::CreateItem(item, stack, player))
+                {
+                    mailed->SaveToDB(transaction);
+                    draft.AddItem(mailed);
+                }
+                count -= stack;
+            }
+            draft.SendMailTo(transaction, MailReceiver(player), MailSender(MAIL_NORMAL, 0), MAIL_CHECK_MASK_COPIED);
+            CharacterDatabase.CommitTransaction(transaction);
+        }
+
+        void GiveRod(Player* player, uint32_t item, uint32_t count)
+        {
+            if (!sObjectMgr->GetItemTemplate(item))
+                return;
+            DeliverRod(count, [player, item](uint32_t want) { return StoreInBags(player, item, want); },
+                [player, item](uint32_t rest) { MailItems(player, item, rest); });
         }
     }
 
@@ -425,6 +477,31 @@ namespace CoAPetBattles::Battle
                     runes->EquippedOn(petId), pet->level) : Engine::PetRuneBonus {});
             }
             return bonuses;
+        }
+
+        void RuneVictory(uint64_t character, uint8_t highestEnemyLevel, bool boss) override
+        {
+            Player* player = Find(character);
+            Store::RuneCollection* runes = sPetRunes->For(player);
+            Engine::RuneData const& data = sPetBattleData->Data().runes;
+            if (!player || !runes || data.Empty())
+                return;
+            Engine::RuneSettings const& settings = sPetBattleData->Runes();
+            static Engine::SeededRng rng(std::random_device {}());
+            Engine::Rune const rolled = Engine::RollRune(data, settings, highestEnemyLevel, boss, rng);
+            uint32_t refund = 0;
+            if (rolled.grade)
+            {
+                Store::RuneAdd const added = runes->Add(rolled, settings);
+                sPetRunes->Flush(*runes);
+                refund = added.refund;
+                std::string const title = Engine::RuneTitle(data, rolled);
+                ChatHandler(player->GetSession()).SendSysMessage(added.id ?
+                    "Your pets found a " + std::to_string(rolled.grade) + "-star " + title + "." :
+                    "Your rune storage is full: " + title + " was sold for " + std::to_string(refund) +
+                    " Runes of Descension.");
+            }
+            GiveRod(player, settings.rodItem, RodForWin(settings, highestEnemyLevel, boss) + refund);
         }
 
         void RunesInBattle(uint64_t character, bool inBattle) override

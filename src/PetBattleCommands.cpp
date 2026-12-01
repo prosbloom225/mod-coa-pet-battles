@@ -8,7 +8,9 @@
 #include "GameTime.h"
 #include "PetBattleDataStore.h"
 #include "Player.h"
+#include "Engine/RuneFactory.h"
 #include "Store/PetJournalStore.h"
+#include "Store/PetRuneStore.h"
 #include "StringFormat.h"
 #include "Wild/WildPets.h"
 #include "WorldSession.h"
@@ -94,6 +96,8 @@ namespace
                 { "boss", HandleBoss, SEC_GAMEMASTER, Console::No },
                 { "bosschallenge", HandleBossChallenge, SEC_GAMEMASTER, Console::No },
                 { "bossvictories", HandleBossVictories, SEC_GAMEMASTER, Console::No },
+                { "runes", HandleRunes, SEC_GAMEMASTER, Console::No },
+                { "runegrant", HandleRuneGrant, SEC_GAMEMASTER, Console::No },
             };
             static ChatCommandTable commands =
             {
@@ -470,6 +474,59 @@ namespace
                 handler->SendErrorMessage("no boss pet here", false);
                 return false;
             }
+            return true;
+        }
+
+        static bool HandleRunes(ChatHandler* handler)
+        {
+            Player* player = handler->getSelectedPlayerOrSelf();
+            CoAPetBattles::Store::RuneCollection* runes = sPetRunes->For(player);
+            if (!runes)
+            {
+                handler->SendErrorMessage("No rune collection is loaded for that player.", false);
+                return false;
+            }
+            CoAPetBattles::Engine::RuneData const& data = sPetBattleData->Data().runes;
+            std::vector<CoAPetBattles::Engine::Rune const*> const all = runes->All();
+            handler->SendSysMessage(std::to_string(all.size()) + (all.size() == 1 ? " rune" : " runes"));
+            for (CoAPetBattles::Engine::Rune const* rune : all)
+                handler->SendSysMessage("#" + std::to_string(rune->id) + " " + std::to_string(rune->grade) + "* " +
+                    CoAPetBattles::Engine::RuneTitle(data, *rune) + " main " + std::to_string(uint32_t(rune->main)) +
+                    "=" + std::to_string(CoAPetBattles::Engine::MainValue(data, rune->main, rune->grade, rune->level)) +
+                    " subs " + std::to_string(rune->subs.size()) + (rune->petId ? " on pet " +
+                    std::to_string(rune->petId) : std::string()) + (rune->locked ? " locked" : ""));
+            return true;
+        }
+
+        static bool HandleRuneGrant(ChatHandler* handler, uint8 set, uint8 slot, uint8 grade, Optional<uint8> level)
+        {
+            Player* player = handler->getSelectedPlayerOrSelf();
+            CoAPetBattles::Store::RuneCollection* runes = sPetRunes->For(player);
+            CoAPetBattles::Engine::RuneData const& data = sPetBattleData->Data().runes;
+            auto const mains = data.slotMains.find(slot);
+            if (!runes || !data.sets.contains(set) || mains == data.slotMains.end() || mains->second.empty() ||
+                grade < 1 || grade > CoAPetBattles::Engine::RuneGradeCount)
+            {
+                handler->SendErrorMessage("Usage: .petbattle runegrant <set 1-23> <slot 1-6> <grade 1-6> [level]",
+                    false);
+                return false;
+            }
+            static CoAPetBattles::Engine::SeededRng rng(std::random_device {}());
+            CoAPetBattles::Engine::Rune rune;
+            rune.set = set;
+            rune.slot = slot;
+            rune.grade = grade;
+            rune.main = mains->second.front();
+            while (rune.level < std::min<uint8>(level.value_or(0), CoAPetBattles::Engine::RuneMaxLevel) &&
+                CoAPetBattles::Engine::PowerUpOnce(data, rune, rng))
+            {
+            }
+            CoAPetBattles::Engine::RuneSettings unlimited = sPetBattleData->Runes();
+            unlimited.storageCap = UINT32_MAX;
+            CoAPetBattles::Store::RuneAdd const added = runes->Add(rune, unlimited);
+            sPetRunes->Flush(*runes);
+            handler->SendSysMessage("Granted rune #" + std::to_string(added.id) + ": " +
+                CoAPetBattles::Engine::RuneTitle(data, rune));
             return true;
         }
 

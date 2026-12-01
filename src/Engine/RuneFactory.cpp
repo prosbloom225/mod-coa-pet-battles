@@ -1,5 +1,6 @@
 #include "Engine/RuneFactory.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -182,5 +183,21 @@ namespace CoAPetBattles::Engine
     {
         return SpentTo(settings, rune.grade, rune.level) * settings.sellPercent / 100 +
             settings.sellToken[GradeIndex(rune.grade)];
+    }
+
+    std::string RuneTitle(RuneData const& data, Rune const& rune)
+    {
+        static std::array<char const*, RuneStatCount> const prefixes = { "Strong", "Tenacious", "Ferocious",
+            "Powerful", "Sturdy", "Durable", "Quick", "Fatal", "Cruel", "Resistant", "Intricate" };
+        std::string title;
+        if (rune.level > 0)
+            title += "+" + std::to_string(rune.level) + " ";
+        uint8_t const innate = rune.innate ? uint8_t(rune.innate->stat) : 0;
+        if (innate >= 1 && innate <= RuneStatCount)
+            title += std::string(prefixes[innate - 1]) + " ";
+        auto const set = data.sets.find(rune.set);
+        title += (set == data.sets.end() ? std::string("Unknown") : set->second.name) + " Rune (" +
+            std::to_string(rune.slot) + ")";
+        return title;
     }
 }

@@ -99,6 +99,7 @@ namespace CoAPetBattles::Battle
             return {};
         }
         virtual void RunesInBattle(uint64_t, bool) { }
+        virtual void RuneVictory(uint64_t, uint8_t, bool) { }
         virtual void Log(uint64_t, CombatLogEntry const&) { }
     };
 

@@ -164,3 +164,21 @@ TEST(CoAPetBattlesRunes, PowerUpAddsThenBoostsSubs)
     EXPECT_FALSE(PowerUpOnce(Data(), legend, rng));
     EXPECT_EQ(legend.level, 15);
 }
+
+TEST(CoAPetBattlesRunes, RuneTitleUsesSwNames)
+{
+    Rune rune;
+    rune.set = RuneSet::Swift;
+    rune.slot = 2;
+    rune.grade = 6;
+    rune.level = 9;
+    rune.main = RuneStat::Spd;
+    rune.innate = RuneSub { RuneStat::Spd, 5, 1 };
+    EXPECT_EQ(RuneTitle(Data(), rune), "+9 Quick Swift Rune (2)");
+    rune.innate.reset();
+    rune.level = 0;
+    rune.set = RuneSet::Intangible;
+    EXPECT_EQ(RuneTitle(Data(), rune), "Intangible Rune (2)");
+    rune.innate = RuneSub { RuneStat::CritDmg, 4, 1 };
+    EXPECT_EQ(RuneTitle(Data(), rune), "Cruel Intangible Rune (2)");
+}

@@ -3,6 +3,7 @@
 #include "FixtureReader.h"
 #include "Store/Journal.h"
 #include <gtest/gtest.h>
+#include <tuple>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -99,6 +100,12 @@ namespace
             victories.emplace_back(character, bossEntry);
         }
         void WildVictory(uint64_t character) override { wildVictories.push_back(character); }
+        void RuneVictory(uint64_t character, uint8_t highestEnemyLevel, bool boss) override
+        {
+            runeVictories.emplace_back(character, highestEnemyLevel, boss);
+        }
+
+        std::vector<std::tuple<uint64_t, uint8_t, bool>> runeVictories;
         void Log(uint64_t, CombatLogEntry const& entry) override { logged.push_back(entry); }
 
         std::vector<CombatLogEntry> logged;
@@ -553,4 +560,35 @@ TEST(CoAPetBattlesBoss, OnlyOnePetCanBeCapturedPerBattle)
     battle.captured.push_back(2);
     EXPECT_TRUE(CanCapture(battle, false));
     EXPECT_FALSE(CanCapture(battle, true));
+}
+
+TEST(CoAPetBattlesBoss, RuneVictoryCalledOnceOnWildWin)
+{
+    BossArena arena;
+    arena.WinAgainst({ arena.Wild(8) });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    ASSERT_EQ(arena.world.runeVictories.size(), 1u);
+    EXPECT_EQ(arena.world.runeVictories.front(), std::make_tuple(uint64_t(7), uint8_t(8), false));
+}
+
+TEST(CoAPetBattlesBoss, RuneVictoryReportsHighestBossLevel)
+{
+    BossArena arena;
+    arena.WinAgainst({ arena.Feeble(10), arena.Feeble(12) });
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
+    ASSERT_EQ(arena.world.runeVictories.size(), 1u);
+    EXPECT_EQ(arena.world.runeVictories.front(), std::make_tuple(uint64_t(7), uint8_t(12), true));
+}
+
+TEST(CoAPetBattlesBoss, NoRuneVictoryOnForfeit)
+{
+    BossArena arena;
+    EnemySpec wild = arena.Feeble(22);
+    wild.boss = 0;
+    wild.wild = true;
+    ASSERT_TRUE(arena.battles.Start(7, std::vector<EnemySpec> { wild }));
+    arena.RunFor(1000);
+    arena.battles.Message(7, "pbt", "quit", "");
+    arena.RunFor(10000);
+    EXPECT_TRUE(arena.world.runeVictories.empty());
 }
