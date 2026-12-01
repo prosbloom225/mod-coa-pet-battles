@@ -1,7 +1,9 @@
 #include "Battle/PetBattles.h"
 #include "Boss/BossPets.h"
 #include "Chat.h"
+#include "Protocol/AddonChannel.h"
 #include "Protocol/AddonMessage.h"
+#include "Protocol/RuneMessages.h"
 #include "CommandScript.h"
 #include "DatabaseEnv.h"
 #include "Engine/Sim.h"
@@ -532,6 +534,8 @@ namespace
             unlimited.storageCap = UINT32_MAX;
             CoAPetBattles::Store::RuneAdd const added = runes->Add(rune, unlimited);
             sPetRunes->Flush(*runes);
+            if (CoAPetBattles::Engine::Rune const* stored = runes->Find(added.id))
+                sAddonChannel->Send(player, "pbj", "rune2", CoAPetBattles::Protocol::RuneMessage(data, *stored));
             handler->SendSysMessage("Granted rune #" + std::to_string(added.id) + ": " +
                 CoAPetBattles::Engine::RuneTitle(data, rune));
             return true;
