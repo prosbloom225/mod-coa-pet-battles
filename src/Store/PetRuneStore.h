@@ -4,6 +4,7 @@
 #include "AsyncCallbackProcessor.h"
 #include "Runes.h"
 #include "Transaction.h"
+#include <optional>
 
 class Player;
 
@@ -25,7 +26,10 @@ namespace CoAPetBattles::Store
     private:
         static RuneRows Load(uint32_t account);
 
+        bool Available();
+
         RuneCollections _collections;
+        std::optional<bool> _available;
         AsyncCallbackProcessor<TransactionCallback> _callbacks;
     };
 }

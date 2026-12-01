@@ -149,6 +149,11 @@ namespace CoAPetBattles
                     row.damageMultiplier = f[6].Get<float>();
                 data.bosses[row.bossEntry] = row;
             });
+            if (!WorldDatabase.Query("SHOW TABLES LIKE 'coa_pet_rune_drop'"))
+            {
+                LOG_WARN("server.loading", "Pet battle rune tables missing; runes stay disabled");
+                return data;
+            }
             ReadRows("SELECT `stat`, `grade`, `base`, `increment`, `max` FROM `coa_pet_rune_main`", [&data](Field* f)
             {
                 data.runes.main[{ Engine::RuneStat(f[0].Get<uint8>()), f[1].Get<uint8>() }] = {
@@ -178,7 +183,8 @@ namespace CoAPetBattles
                 data.runes.sets[set.id] = set;
             });
             ReadRows("SELECT `min_level`, `max_level`, `boss`, `min_grade`, `max_grade`, `w_normal`, `w_magic`, "
-                "`w_rare`, `w_hero`, `w_legend` FROM `coa_pet_rune_drop` ORDER BY `boss`, `min_level`", [&data](Field* f)
+                "`w_rare`, `w_hero`, `w_legend` FROM `coa_pet_rune_drop` ORDER BY `boss`, `min_level`",
+                [&data](Field* f)
             {
                 data.runes.bands.push_back({ f[0].Get<uint8>(), f[1].Get<uint8>(), f[2].Get<uint8>() != 0,
                     f[3].Get<uint8>(), f[4].Get<uint8>(), { f[5].Get<uint32>(), f[6].Get<uint32>(), f[7].Get<uint32>(),

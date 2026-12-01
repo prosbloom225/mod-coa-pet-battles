@@ -82,9 +82,20 @@ namespace CoAPetBattles::Store
         return rows;
     }
 
+    bool PetRuneStore::Available()
+    {
+        if (!_available)
+        {
+            _available = CharacterDatabase.Query("SHOW TABLES LIKE 'coa_pet_rune'") != nullptr;
+            if (!*_available)
+                LOG_WARN("module", "Pet rune table coa_pet_rune missing; runes stay disabled");
+        }
+        return *_available;
+    }
+
     void PetRuneStore::Login(Player* player)
     {
-        if (!Eligible(player))
+        if (!Eligible(player) || !Available())
             return;
         uint32 const account = player->GetSession()->GetAccountId();
         _collections.Login(account, player->GetGUID().GetCounter(), [account] { return Load(account); });
