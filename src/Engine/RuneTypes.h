@@ -13,11 +13,10 @@ namespace CoAPetBattles::Engine
     enum class RuneStat : uint8_t
     {
         HpFlat = 1,
-        HpPct,
-        AtkFlat,
-        AtkPct,
-        DefFlat,
-        DefPct,
+        HpPct = 2,
+        PowFlat = 3,
+        PowPct = 4,
+        DefPct = 6,
         Spd,
         CritRate,
         CritDmg,
@@ -25,7 +24,11 @@ namespace CoAPetBattles::Engine
         Acc
     };
 
-    inline constexpr uint8_t RuneStatCount = 11;
+    inline constexpr std::array<RuneStat, 10> RuneStats = { RuneStat::HpFlat, RuneStat::HpPct, RuneStat::PowFlat,
+        RuneStat::PowPct, RuneStat::DefPct, RuneStat::Spd, RuneStat::CritRate, RuneStat::CritDmg, RuneStat::Res,
+        RuneStat::Acc };
+    inline constexpr double RuneTenth = 0.1;
+    inline constexpr double RuneDefenseCap = 75;
     inline constexpr uint8_t RuneGradeCount = 6;
     inline constexpr uint8_t RuneSlotCount = 6;
 
@@ -107,14 +110,6 @@ namespace CoAPetBattles::Engine
 
     struct RuneSettings
     {
-        double k = 0.36;
-        double swHp = 9885;
-        double swAtk = 823;
-        double swDef = 659;
-        double swSpd = 110;
-        double petHealth = 1500;
-        double petPower = 280;
-        double petSpeed = 280;
         std::array<uint32_t, 6> costBase = { 1, 1, 1, 2, 3, 4 };
         std::array<uint32_t, 6> sellToken = { 1, 1, 2, 3, 4, 5 };
         uint32_t sellPercent = 10;

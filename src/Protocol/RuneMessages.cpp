@@ -142,7 +142,7 @@ namespace CoAPetBattles::Protocol
         uint8_t const level = std::min<uint8_t>(pet.level, catalog.Config().maxLevel);
         Engine::Stats const base = def ? Engine::StatsForPet(*def, level, pet.quality, catalog.Config().maxLevel,
             pet.breed) : Engine::Stats {};
-        Engine::PetRuneBonus const bonus = Engine::ComputeBonus(data, settings, runes.EquippedOn(pet.id), level);
+        Engine::PetRuneBonus const bonus = Engine::ComputeBonus(data, settings, runes.EquippedOn(pet.id));
         Engine::Stats const runed = Engine::ApplyStats(base, bonus, {});
         return std::to_string(pet.id) + "," + Whole(runed.health) + "," + Whole(runed.power) + "," +
             Whole(runed.speed) + "," + Tenths(bonus.defensePct) + "," + Tenths(bonus.critChance) + "," +

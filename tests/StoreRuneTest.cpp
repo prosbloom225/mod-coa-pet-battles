@@ -54,7 +54,7 @@ namespace
         rune.slot = slot;
         rune.grade = 6;
         rune.level = level;
-        rune.main = slot == 1 ? RuneStat::AtkFlat : RuneStat::HpFlat;
+        rune.main = slot == 1 ? RuneStat::PowFlat : RuneStat::HpFlat;
         rune.petId = petId;
         rune.revision = id;
         return rune;

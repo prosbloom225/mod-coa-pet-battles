@@ -329,14 +329,6 @@ namespace CoAPetBattles
         Engine::RuneSettings ReadRunes()
         {
             Engine::RuneSettings runes;
-            runes.k = RuneDecimal("Scale", runes.k);
-            runes.swHp = RuneDecimal("ReferenceMonsterHp", runes.swHp);
-            runes.swAtk = RuneDecimal("ReferenceMonsterAtk", runes.swAtk);
-            runes.swDef = RuneDecimal("ReferenceMonsterDef", runes.swDef);
-            runes.swSpd = RuneDecimal("ReferenceMonsterSpd", runes.swSpd);
-            runes.petHealth = RuneDecimal("ReferencePetHealth", runes.petHealth);
-            runes.petPower = RuneDecimal("ReferencePetPower", runes.petPower);
-            runes.petSpeed = RuneDecimal("ReferencePetSpeed", runes.petSpeed);
             runes.costBase = RuneGradeList("CostBase", runes.costBase);
             runes.sellToken = RuneGradeList("SellToken", runes.sellToken);
             runes.sellPercent = std::min<uint32_t>(100, RuneWhole("SellPercent", runes.sellPercent));
@@ -347,17 +339,6 @@ namespace CoAPetBattles
             runes.storageCap = RuneWhole("StorageCap", runes.storageCap);
             runes.innateChance = std::min<uint32_t>(100, RuneWhole("InnateChance", runes.innateChance));
             runes.intangibleChance = std::min<uint32_t>(100, RuneWhole("IntangibleChance", runes.intangibleChance));
-            if (runes.k <= 0 || runes.swHp <= 0 || runes.swAtk <= 0 || runes.swDef <= 0 || runes.swSpd <= 0)
-            {
-                LOG_ERROR("server.loading", "CoAPetBattles.Runes scale and reference monster stats must be positive; "
-                    "using defaults");
-                Engine::RuneSettings const defaults;
-                runes.k = defaults.k;
-                runes.swHp = defaults.swHp;
-                runes.swAtk = defaults.swAtk;
-                runes.swDef = defaults.swDef;
-                runes.swSpd = defaults.swSpd;
-            }
             return runes;
         }
     }

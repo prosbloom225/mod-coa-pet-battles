@@ -13,21 +13,21 @@ namespace CoAPetBattles::Engine
             return std::floor(value + 1e-9);
         }
 
-        void AddStat(PetRuneBonus& bonus, RuneSettings const& s, RuneStat stat, double value, double levelShare)
+        void AddStat(PetRuneBonus& bonus, RuneStat stat, int32_t tenths)
         {
+            double const value = tenths * RuneTenth;
             switch (stat)
             {
-                case RuneStat::HpFlat: bonus.healthFlat += value / s.swHp * s.k * s.petHealth * levelShare; break;
-                case RuneStat::HpPct: bonus.healthPct += value * s.k; break;
-                case RuneStat::AtkFlat: bonus.powerFlat += value / s.swAtk * s.k * s.petPower * levelShare; break;
-                case RuneStat::AtkPct: bonus.powerPct += value * s.k; break;
-                case RuneStat::DefFlat: bonus.defensePct += value / s.swDef * s.k * 100; break;
-                case RuneStat::DefPct: bonus.defensePct += value * s.k; break;
-                case RuneStat::Spd: bonus.speedFlat += value / s.swSpd * s.k * s.petSpeed * levelShare; break;
-                case RuneStat::CritRate: bonus.critChance += value * s.k; break;
-                case RuneStat::CritDmg: bonus.critDamage += value * s.k; break;
-                case RuneStat::Res: bonus.resist += value * s.k; break;
-                case RuneStat::Acc: bonus.accuracy += value * s.k; break;
+                case RuneStat::HpFlat: bonus.healthFlat += value; break;
+                case RuneStat::HpPct: bonus.healthPct += value; break;
+                case RuneStat::PowFlat: bonus.powerFlat += value; break;
+                case RuneStat::PowPct: bonus.powerPct += value; break;
+                case RuneStat::DefPct: bonus.defensePct += value; break;
+                case RuneStat::Spd: bonus.speedFlat += value; break;
+                case RuneStat::CritRate: bonus.critChance += value; break;
+                case RuneStat::CritDmg: bonus.critDamage += value; break;
+                case RuneStat::Res: bonus.resist += value; break;
+                case RuneStat::Acc: bonus.accuracy += value; break;
             }
         }
 
@@ -109,26 +109,24 @@ namespace CoAPetBattles::Engine
         return active;
     }
 
-    PetRuneBonus ComputeBonus(RuneData const& data, RuneSettings const& settings,
-        std::vector<Rune const*> const& equipped, double petLevel)
+    PetRuneBonus ComputeBonus(RuneData const& data, RuneSettings const&, std::vector<Rune const*> const& equipped)
     {
         PetRuneBonus bonus;
-        double const levelShare = std::clamp(petLevel, 1.0, RuneReferenceLevel) / RuneReferenceLevel;
         for (Rune const* rune : equipped)
         {
-            AddStat(bonus, settings, rune->main, MainValue(data, rune->main, rune->grade, rune->level), levelShare);
+            AddStat(bonus, rune->main, MainValue(data, rune->main, rune->grade, rune->level));
             if (rune->innate)
-                AddStat(bonus, settings, rune->innate->stat, rune->innate->value, levelShare);
+                AddStat(bonus, rune->innate->stat, rune->innate->value);
             for (RuneSub const& sub : rune->subs)
-                AddStat(bonus, settings, sub.stat, sub.value, levelShare);
+                AddStat(bonus, sub.stat, sub.value);
         }
         for (uint8_t id : ActiveSets(data, equipped))
         {
             RuneSetDef const& set = data.sets.at(id);
             if (set.effect == "stat")
-                AddStatSet(bonus, id, set.value * settings.k);
+                AddStatSet(bonus, id, set.value);
             else if (set.effect == "team")
-                AddTeamSet(bonus.team, id, set.value * settings.k);
+                AddTeamSet(bonus.team, id, set.value);
             else if (set.effect != "none" && set.effect != "wildcard" &&
                 std::find(bonus.specialSets.begin(), bonus.specialSets.end(), id) == bonus.specialSets.end())
             {
@@ -152,6 +150,6 @@ namespace CoAPetBattles::Engine
     {
         if (defensePct <= 0)
             return 0;
-        return -(1 - 1 / (1 + defensePct / 100)) * 100;
+        return -std::min(defensePct, RuneDefenseCap);
     }
 }

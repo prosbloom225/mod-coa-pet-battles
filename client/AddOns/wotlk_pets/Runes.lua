@@ -10,7 +10,7 @@ local BONUS = { "Health +5.4%", "Power +12.6%", "Crit +4.3%", "Speed +9%", "Accu
     "25% chance to stun on hit", "", "Crit damage +14.4%", "Team Power +2.9%", "Team Defense +2.9%",
     "Team Health +2.9%", "Team Accuracy +3.6%", "Team Resist +3.6%", "15% chance to seal the family passive",
     "Counts toward any set" }
-local STATS = { "HP", "HP%", "ATK", "ATK%", "DEF", "DEF%", "SPD", "CRI Rate", "CRI Dmg", "RES", "ACC" }
+local STATS = { "HP", "HP%", "POW", "POW%", nil, "DEF%", "SPD", "CRI Rate", "CRI Dmg", "RES", "ACC" }
 local PERCENT = { [2] = true, [4] = true, [6] = true, [8] = true, [9] = true, [10] = true, [11] = true }
 local PREFIX = { "Strong", "Tenacious", "Ferocious", "Powerful", "Sturdy", "Durable", "Quick", "Fatal", "Cruel",
     "Resistant", "Intricate" }
@@ -40,7 +40,7 @@ local function StatValues(p, st)
     if not p then return {} end
     st = st or {}
     local def, crit, cd = st.defense or 0, st.crit or 0, st.critDamage or 0
-    local taken = def > 0 and ("  |cff999999(-" .. Tenth((1 - 1 / (1 + def / 100)) * 100) .. "% taken)|r") or ""
+    local taken = def > 75 and "  |cff999999(capped at 75%)|r" or ""
     return { Gain(p.hp, st.health), Gain(p.dmg, st.power), Gain(p.speed or 0, st.speed), Bonus(def) .. taken,
         Gain("5%", crit > 0 and (Tenth(5 + crit) .. "%") or nil),
         Gain("x2.00", cd > 0 and ("x" .. string.format("%.2f", 2 + cd / 100)) or nil),
@@ -48,7 +48,7 @@ local function StatValues(p, st)
 end
 local function Rarity(r) return #r.subs end
 local function StatText(stat, value)
-    return (STATS[stat] or "?") .. " +" .. value .. (PERCENT[stat] and "%" or "")
+    return (STATS[stat] or "?") .. " +" .. string.format("%.1f", value / 10) .. (PERCENT[stat] and "%" or "")
 end
 local function Title(r)
     local t = r.level > 0 and ("+" .. r.level .. " ") or ""
@@ -114,8 +114,10 @@ local FILTERS = {
         name = function(v) return v == 0 and "Any grade" or (v .. "* or better") end },
     { key = "rarity", label = "Rarity", min = -1, max = 4,
         name = function(v) return v < 0 and "Any rarity" or (RARITY[v] .. " or better") end },
-    { key = "main", label = "Main", max = 11, name = function(v) return v == 0 and "Any main" or STATS[v] end },
-    { key = "sub", label = "Substat", max = 11, name = function(v) return v == 0 and "Any substat" or STATS[v] end },
+    { key = "main", label = "Main", max = 11, skip = 5,
+        name = function(v) return v == 0 and "Any main" or STATS[v] end },
+    { key = "sub", label = "Substat", max = 11, skip = 5,
+        name = function(v) return v == 0 and "Any substat" or STATS[v] end },
     { key = "where", label = "Where", max = 2,
         name = function(v) return ({ [0] = "All", "Unequipped", "Equipped" })[v] end },
     { key = "locked", label = "Locked", max = 2,
@@ -139,7 +141,7 @@ local function Passes(r)
     if f.main > 0 and r.main ~= f.main then return false end
     if f.sub > 0 then
         local v = SubValue(r, f.sub)
-        if not v or v < f.subMin then return false end
+        if not v or v < f.subMin * 10 then return false end
     end
     if f.where == 1 and r.pet ~= 0 then return false end
     if f.where == 2 and r.pet == 0 then return false end
@@ -271,10 +273,12 @@ local function Build(frame, journal)
         UIDropDownMenu_SetWidth(dd, 120)
         UIDropDownMenu_Initialize(dd, function()
             for v = def.min or 0, def.max do
-                local e = UIDropDownMenu_CreateInfo()
-                e.text = def.name(v); e.checked = R.f[def.key] == v
-                e.func = function() R.f[def.key] = v; CloseDropDownMenus(); Redraw() end
-                UIDropDownMenu_AddButton(e)
+                if v ~= def.skip then
+                    local e = UIDropDownMenu_CreateInfo()
+                    e.text = def.name(v); e.checked = R.f[def.key] == v
+                    e.func = function() R.f[def.key] = v; CloseDropDownMenus(); Redraw() end
+                    UIDropDownMenu_AddButton(e)
+                end
             end
         end)
         dd.def = def; pane.filters[i] = dd
@@ -282,7 +286,7 @@ local function Build(frame, journal)
     local minLabel = pane:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     minLabel:SetPoint("TOPLEFT", 6, -92); minLabel:SetText("Substat at least")
     local min = CreateFrame("EditBox", nil, pane, "InputBoxTemplate"); min:SetSize(40, 18); min:SetAutoFocus(false)
-    min:SetPoint("LEFT", minLabel, "RIGHT", 10, 0); min:SetNumeric(true); min:SetText("0")
+    min:SetPoint("LEFT", minLabel, "RIGHT", 10, 0); min:SetText("0")
     min:SetScript("OnTextChanged", function(self) R.f.subMin = Num(self:GetText()); Redraw() end)
     min:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     min:SetScript("OnEnter", function(self)

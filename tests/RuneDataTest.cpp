@@ -7,9 +7,8 @@ using Engine::RuneStat;
 
 namespace
 {
-    constexpr std::array<RuneStat, 11> AllStats = { RuneStat::HpFlat, RuneStat::HpPct, RuneStat::AtkFlat,
-        RuneStat::AtkPct, RuneStat::DefFlat, RuneStat::DefPct, RuneStat::Spd, RuneStat::CritRate, RuneStat::CritDmg,
-        RuneStat::Res, RuneStat::Acc };
+    using Engine::RuneStats;
+    auto const& AllStats = RuneStats;
 
     DataSet CompleteRuneData()
     {
@@ -20,9 +19,9 @@ namespace
                 data.runes.main[{ stat, grade }] = { 1.0, 1.0, 18 };
                 data.runes.sub[{ stat, grade }] = { 1, 2 };
             }
-        data.runes.slotMains[1] = { RuneStat::AtkFlat };
-        data.runes.slotMains[2] = { RuneStat::AtkPct, RuneStat::Spd };
-        data.runes.slotMains[3] = { RuneStat::DefFlat };
+        data.runes.slotMains[1] = { RuneStat::PowFlat };
+        data.runes.slotMains[2] = { RuneStat::PowPct, RuneStat::Spd };
+        data.runes.slotMains[3] = { RuneStat::DefPct };
         data.runes.slotMains[4] = { RuneStat::CritRate };
         data.runes.slotMains[5] = { RuneStat::HpFlat };
         data.runes.slotMains[6] = { RuneStat::Acc };

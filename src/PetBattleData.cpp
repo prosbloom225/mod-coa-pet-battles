@@ -184,11 +184,11 @@ namespace CoAPetBattles
         {
             if (runes.Empty())
                 return;
-            for (uint8_t stat = 1; stat <= Engine::RuneStatCount; ++stat)
+            for (Engine::RuneStat const stat : Engine::RuneStats)
                 for (uint8_t grade = 1; grade <= Engine::RuneGradeCount; ++grade)
                 {
-                    std::pair<Engine::RuneStat, uint8_t> const key { Engine::RuneStat(stat), grade };
-                    std::string const name = Text({ "stat ", Id(stat), " grade ", Id(grade) });
+                    std::pair<Engine::RuneStat, uint8_t> const key { stat, grade };
+                    std::string const name = Text({ "stat ", Id(uint8_t(stat)), " grade ", Id(grade) });
                     if (!runes.main.contains(key))
                         report.errors.push_back(Text({ "rune main curve missing for ", name }));
                     auto const sub = runes.sub.find(key);

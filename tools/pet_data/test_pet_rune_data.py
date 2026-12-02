@@ -12,7 +12,7 @@ WORLD = ROOT / 'data/sql/updates/pending_db_world'
 SCHEMA = WORLD / 'rev_20261201_01_coa_pet_rune_schema.sql'
 DATA = WORLD / 'rev_20261201_02_coa_pet_rune_data.sql'
 
-HP_FLAT, HP_PCT, ATK_FLAT, ATK_PCT, DEF_FLAT, DEF_PCT, SPD, CRIT_RATE, CRIT_DMG, RES, ACC = range(1, 12)
+HP_FLAT, HP_PCT, POW_FLAT, POW_PCT, DEF_FLAT, DEF_PCT, SPD, CRIT_RATE, CRIT_DMG, RES, ACC = range(1, 12)
 FATAL, VIOLENT, NEMESIS, INTANGIBLE = 2, 15, 11, 23
 
 
@@ -24,35 +24,35 @@ class RuneMainTest(unittest.TestCase):
     def setUp(self):
         self.main = {(row[0], row[1]): tuple(row[2:]) for row in tables()['coa_pet_rune_main']}
 
-    def test_every_stat_has_six_grades(self):
-        self.assertEqual(len(self.main), 66)
+    def test_every_used_stat_has_six_grades(self):
+        self.assertEqual(len(self.main), 60)
+        self.assertNotIn((DEF_FLAT, 6), self.main)
 
-    def test_six_star_atk_percent_curve(self):
-        self.assertEqual(self.main[(ATK_PCT, 6)], (11, 3, 63))
+    def test_six_star_pow_percent_is_in_tenths_of_a_percent(self):
+        self.assertEqual(self.main[(POW_PCT, 6)][0], 40)
+        self.assertAlmostEqual(self.main[(POW_PCT, 6)][1], 10.8, places=2)
+        self.assertEqual(self.main[(POW_PCT, 6)][2], 227)
 
-    def test_six_star_flat_hp_curve(self):
-        self.assertEqual(self.main[(HP_FLAT, 6)], (360, 120, 2448))
+    def test_six_star_flat_curves_are_in_tenths_of_a_point(self):
+        self.assertEqual(self.main[(HP_FLAT, 6)][2], 1337)
+        self.assertEqual(self.main[(POW_FLAT, 6)][2], 196)
+        self.assertEqual(self.main[(SPD, 6)][2], 385)
 
-    def test_fractional_increments_are_kept(self):
-        self.assertAlmostEqual(self.main[(CRIT_DMG, 5)][1], 3.33, places=2)
-        self.assertAlmostEqual(self.main[(SPD, 3)][1], 1.33, places=2)
-
-    def test_swrunebuilder_flat_maxima(self):
-        self.assertEqual(self.main[(ATK_FLAT, 4)][2], 112)
-        self.assertEqual(self.main[(DEF_FLAT, 5)][2], 135)
+    def test_crit_rate_main_is_a_direct_percentage(self):
+        self.assertEqual(self.main[(CRIT_RATE, 6)][2], 209)
 
 
 class RuneSubTest(unittest.TestCase):
     def setUp(self):
         self.sub = {(row[0], row[1]): tuple(row[2:]) for row in tables()['coa_pet_rune_sub']}
 
-    def test_every_stat_has_six_grades(self):
-        self.assertEqual(len(self.sub), 66)
+    def test_every_used_stat_has_six_grades(self):
+        self.assertEqual(len(self.sub), 60)
 
     def test_six_star_rolls(self):
-        self.assertEqual(self.sub[(SPD, 6)], (4, 6))
-        self.assertEqual(self.sub[(HP_FLAT, 6)], (225, 375))
-        self.assertEqual(self.sub[(ATK_PCT, 6)], (5, 8))
+        self.assertEqual(self.sub[(SPD, 6)], (37, 55))
+        self.assertEqual(self.sub[(HP_FLAT, 6)], (123, 205))
+        self.assertEqual(self.sub[(POW_PCT, 6)], (18, 29))
 
     def test_minimum_never_exceeds_maximum(self):
         for key, (low, high) in self.sub.items():
@@ -65,10 +65,14 @@ class RuneSlotTest(unittest.TestCase):
         for slot, stat in tables()['coa_pet_rune_slot']:
             self.slots.setdefault(slot, []).append(stat)
 
-    def test_odd_slots_are_flat(self):
-        self.assertEqual(self.slots[1], [ATK_FLAT])
-        self.assertEqual(self.slots[3], [DEF_FLAT])
+    def test_fixed_slots(self):
+        self.assertEqual(self.slots[1], [POW_FLAT])
+        self.assertEqual(self.slots[3], [DEF_PCT])
         self.assertEqual(self.slots[5], [HP_FLAT])
+
+    def test_flat_defense_is_gone(self):
+        for stats in self.slots.values():
+            self.assertNotIn(DEF_FLAT, stats)
 
     def test_even_slot_choices(self):
         self.assertIn(SPD, self.slots[2])
@@ -87,7 +91,8 @@ class RuneSetTest(unittest.TestCase):
         self.assertEqual(sorted(self.sets), list(range(1, 24)))
 
     def test_fatal_is_four_pieces_of_attack(self):
-        self.assertEqual(self.sets[FATAL][1:5], ['Fatal', 4, 'stat', 35])
+        self.assertEqual(self.sets[FATAL][1:4], ['Fatal', 4, 'stat'])
+        self.assertAlmostEqual(self.sets[FATAL][4], 12.6, places=2)
 
     def test_violent_and_nemesis_do_not_drop(self):
         self.assertEqual(self.sets[VIOLENT][7], 'none')

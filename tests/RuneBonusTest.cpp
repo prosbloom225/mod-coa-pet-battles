@@ -50,32 +50,31 @@ namespace
 
 TEST(CoAPetBattlesRunes, PercentMainConvertsWithK)
 {
-    std::vector<Rune> const runes { Main(RuneStat::AtkPct, 2) };
-    PetRuneBonus const bonus = ComputeBonus(Data(), Settings, Pointers(runes), 25);
-    EXPECT_NEAR(bonus.powerPct, 22.68, 0.01);
+    std::vector<Rune> const runes { Main(RuneStat::PowPct, 2) };
+    PetRuneBonus const bonus = ComputeBonus(Data(), Settings, Pointers(runes));
+    EXPECT_NEAR(bonus.powerPct, 22.7, 1e-9);
     EXPECT_DOUBLE_EQ(bonus.powerFlat, 0);
 }
 
-TEST(CoAPetBattlesRunes, FlatMainScalesByReferenceAndLevel)
+TEST(CoAPetBattlesRunes, FlatMainIsTheSameAtEveryLevel)
 {
-    std::vector<Rune> const atk { Main(RuneStat::AtkFlat, 1) };
-    EXPECT_NEAR(ComputeBonus(Data(), Settings, Pointers(atk), 25).powerFlat, 19.60, 0.05);
-    EXPECT_NEAR(ComputeBonus(Data(), Settings, Pointers(atk), 5).powerFlat, 3.92, 0.01);
+    std::vector<Rune> const atk { Main(RuneStat::PowFlat, 1) };
+    EXPECT_NEAR(ComputeBonus(Data(), Settings, Pointers(atk)).powerFlat, 19.6, 1e-9);
     std::vector<Rune> const hp { Main(RuneStat::HpFlat, 5) };
-    EXPECT_NEAR(ComputeBonus(Data(), Settings, Pointers(hp), 25).healthFlat, 133.7, 0.1);
+    EXPECT_NEAR(ComputeBonus(Data(), Settings, Pointers(hp)).healthFlat, 133.7, 1e-9);
     std::vector<Rune> const spd { Main(RuneStat::Spd, 2) };
-    EXPECT_NEAR(ComputeBonus(Data(), Settings, Pointers(spd), 25).speedFlat, 38.5, 0.1);
-    std::vector<Rune> const def { Main(RuneStat::DefFlat, 3) };
-    EXPECT_NEAR(ComputeBonus(Data(), Settings, Pointers(def), 25).defensePct, 8.74, 0.01);
+    EXPECT_NEAR(ComputeBonus(Data(), Settings, Pointers(spd)).speedFlat, 38.5, 1e-9);
+    std::vector<Rune> const def { Main(RuneStat::DefPct, 3) };
+    EXPECT_NEAR(ComputeBonus(Data(), Settings, Pointers(def)).defensePct, 22.7, 1e-9);
 }
 
 TEST(CoAPetBattlesRunes, FlatMainIsWorthAboutAThirdOfPercent)
 {
     Stats const pet { 1500, 280, 280 };
-    std::vector<Rune> const flat { Main(RuneStat::AtkFlat, 1) };
-    std::vector<Rune> const percent { Main(RuneStat::AtkPct, 2) };
-    double const flatGain = ApplyStats(pet, ComputeBonus(Data(), Settings, Pointers(flat), 25), {}).power - 280;
-    double const percentGain = ApplyStats(pet, ComputeBonus(Data(), Settings, Pointers(percent), 25), {}).power - 280;
+    std::vector<Rune> const flat { Main(RuneStat::PowFlat, 1) };
+    std::vector<Rune> const percent { Main(RuneStat::PowPct, 2) };
+    double const flatGain = ApplyStats(pet, ComputeBonus(Data(), Settings, Pointers(flat)), {}).power - 280;
+    double const percentGain = ApplyStats(pet, ComputeBonus(Data(), Settings, Pointers(percent)), {}).power - 280;
     EXPECT_GT(flatGain, 0);
     EXPECT_LT(flatGain, 0.35 * percentGain);
 }
@@ -83,13 +82,13 @@ TEST(CoAPetBattlesRunes, FlatMainIsWorthAboutAThirdOfPercent)
 TEST(CoAPetBattlesRunes, SubstatsAndInnateCount)
 {
     Rune rune = Main(RuneStat::HpFlat, 5);
-    rune.innate = RuneSub { RuneStat::CritRate, 6, 1 };
-    rune.subs = { { RuneStat::CritDmg, 7, 1 }, { RuneStat::Acc, 16, 2 }, { RuneStat::Res, 5, 1 } };
+    rune.innate = RuneSub { RuneStat::CritRate, 22, 1 };
+    rune.subs = { { RuneStat::CritDmg, 25, 1 }, { RuneStat::Acc, 58, 2 }, { RuneStat::Res, 18, 1 } };
     std::vector<Rune> const runes { rune };
-    PetRuneBonus const bonus = ComputeBonus(Data(), Settings, Pointers(runes), 25);
-    EXPECT_NEAR(bonus.critChance, 2.16, 1e-9);
-    EXPECT_NEAR(bonus.critDamage, 2.52, 1e-9);
-    EXPECT_NEAR(bonus.accuracy, 5.76, 1e-9);
+    PetRuneBonus const bonus = ComputeBonus(Data(), Settings, Pointers(runes));
+    EXPECT_NEAR(bonus.critChance, 2.2, 1e-9);
+    EXPECT_NEAR(bonus.critDamage, 2.5, 1e-9);
+    EXPECT_NEAR(bonus.accuracy, 5.8, 1e-9);
     EXPECT_NEAR(bonus.resist, 1.8, 1e-9);
 }
 
@@ -106,30 +105,31 @@ TEST(CoAPetBattlesRunes, SetsCountWithIntangible)
         (std::vector<uint8_t> { Energy, Swift }));
     EXPECT_TRUE(ActiveSets(Data(), Pointers(SetPieces({ Intangible, Intangible }))).empty());
     PetRuneBonus const swift = ComputeBonus(Data(), Settings,
-        Pointers(SetPieces({ Swift, Swift, Swift, Intangible })), 25);
+        Pointers(SetPieces({ Swift, Swift, Swift, Intangible })));
     EXPECT_NEAR(swift.speedPct, 9.0, 1e-9);
     PetRuneBonus const energy = ComputeBonus(Data(), Settings,
-        Pointers(SetPieces({ Energy, Energy, Energy, Energy, Energy, Energy })), 25);
+        Pointers(SetPieces({ Energy, Energy, Energy, Energy, Energy, Energy })));
     EXPECT_NEAR(energy.healthPct, 16.2, 1e-9);
 }
 
 TEST(CoAPetBattlesRunes, FatalAndTeamSets)
 {
     using namespace RuneSet;
-    PetRuneBonus const fatal = ComputeBonus(Data(), Settings, Pointers(SetPieces({ Fatal, Fatal, Fatal, Fatal })), 25);
+    PetRuneBonus const fatal = ComputeBonus(Data(), Settings, Pointers(SetPieces({ Fatal, Fatal, Fatal, Fatal })));
     EXPECT_NEAR(fatal.powerPct, 12.6, 1e-9);
-    PetRuneBonus const fight = ComputeBonus(Data(), Settings, Pointers(SetPieces({ Fight, Fight })), 25);
-    EXPECT_NEAR(fight.team.powerPct, 2.88, 1e-9);
+    PetRuneBonus const fight = ComputeBonus(Data(), Settings, Pointers(SetPieces({ Fight, Fight })));
+    EXPECT_NEAR(fight.team.powerPct, 2.9, 1e-9);
     EXPECT_DOUBLE_EQ(fight.powerPct, 0);
     PetRuneBonus const despair = ComputeBonus(Data(), Settings,
-        Pointers(SetPieces({ Despair, Despair, Despair, Despair })), 25);
+        Pointers(SetPieces({ Despair, Despair, Despair, Despair })));
     EXPECT_EQ(despair.specialSets, (std::vector<uint8_t> { Despair }));
     EXPECT_FALSE(despair.Empty());
 }
 
 TEST(CoAPetBattlesRunes, DefenseBecomesDamageTaken)
 {
-    EXPECT_NEAR(DamageTakenState(22.68), -18.49, 0.01);
+    EXPECT_NEAR(DamageTakenState(22.7), -22.7, 1e-9);
+    EXPECT_DOUBLE_EQ(DamageTakenState(90), -75);
     EXPECT_DOUBLE_EQ(DamageTakenState(0), 0);
 }
 

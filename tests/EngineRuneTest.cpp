@@ -175,7 +175,7 @@ TEST(CoAPetBattlesEngine, DefenseLowersDamageTaken)
     double const plain = HitOnEnemy(MakePet(Strike), MakePet(Strike), 100);
     double const guarded = HitOnEnemy(MakePet(Strike), Runed(MakePet(Strike), bonus), 100);
     ASSERT_GT(plain, 0);
-    EXPECT_NEAR(guarded / plain, 1 / 1.2268, 0.01);
+    EXPECT_NEAR(guarded / plain, 1 - 0.2268, 0.01);
 }
 
 TEST(CoAPetBattlesEngine, ResistBlocksHarmfulAuraWhenRolled)
@@ -240,10 +240,10 @@ TEST(CoAPetBattlesEngine, RuneAuraIsNotPresented)
 TEST(CoAPetBattlesEngine, TeamAurasSumAcrossPets)
 {
     PetRuneBonus fight;
-    fight.team.powerPct = 2.88;
+    fight.team.powerPct = 2.9;
     PetRuneBonus both = fight;
     both.team.resist = 3.6;
     TeamRuneAura const team = SumTeam({ fight, both, {} });
-    EXPECT_NEAR(team.powerPct, 5.76, 1e-9);
+    EXPECT_NEAR(team.powerPct, 5.8, 1e-9);
     EXPECT_NEAR(team.resist, 3.6, 1e-9);
 }

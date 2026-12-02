@@ -20,9 +20,9 @@ namespace
     bool Restricted(uint8_t slot, RuneStat stat)
     {
         if (slot == 1)
-            return stat == RuneStat::DefFlat || stat == RuneStat::DefPct;
+            return stat == RuneStat::DefPct;
         if (slot == 3)
-            return stat == RuneStat::AtkFlat || stat == RuneStat::AtkPct;
+            return stat == RuneStat::PowFlat || stat == RuneStat::PowPct;
         return false;
     }
 
@@ -42,17 +42,17 @@ namespace
 
 TEST(CoAPetBattlesRunes, RuneDataFixtureLoads)
 {
-    EXPECT_EQ(Data().main.size(), 66u);
+    EXPECT_EQ(Data().main.size(), 60u);
     EXPECT_EQ(Data().sets.size(), 23u);
 }
 
-TEST(CoAPetBattlesRunes, MainValueFollowsSwCurve)
+TEST(CoAPetBattlesRunes, MainValueIsInTenthsOfPetUnits)
 {
-    EXPECT_EQ(MainValue(Data(), RuneStat::AtkPct, 6, 0), 11);
-    EXPECT_EQ(MainValue(Data(), RuneStat::AtkPct, 6, 14), 53);
-    EXPECT_EQ(MainValue(Data(), RuneStat::AtkPct, 6, 15), 63);
-    EXPECT_EQ(MainValue(Data(), RuneStat::HpFlat, 6, 9), 1440);
-    EXPECT_EQ(MainValue(Data(), RuneStat::Spd, 3, 3), 6);
+    EXPECT_EQ(MainValue(Data(), RuneStat::PowPct, 6, 0), 40);
+    EXPECT_EQ(MainValue(Data(), RuneStat::PowPct, 6, 14), 191);
+    EXPECT_EQ(MainValue(Data(), RuneStat::PowPct, 6, 15), 227);
+    EXPECT_EQ(MainValue(Data(), RuneStat::HpFlat, 6, 9), 786);
+    EXPECT_EQ(MainValue(Data(), RuneStat::Spd, 3, 3), 63);
 }
 
 TEST(CoAPetBattlesRunes, CostsAreLevelTimesBase)
@@ -92,7 +92,7 @@ TEST(CoAPetBattlesRunes, RolledRunesObeySlotAndSubRules)
         auto const& mains = Data().slotMains.at(rune.slot);
         ASSERT_NE(std::find(mains.begin(), mains.end(), rune.main), mains.end());
         if (rune.slot == 1)
-            ASSERT_EQ(rune.main, RuneStat::AtkFlat);
+            ASSERT_EQ(rune.main, RuneStat::PowFlat);
         RuneSetDef const& set = Data().sets.at(rune.set);
         ASSERT_EQ(set.pool, "wild");
         ASSERT_LE(rune.subs.size(), 4u);
@@ -106,6 +106,7 @@ TEST(CoAPetBattlesRunes, RolledRunesObeySlotAndSubRules)
         }
         for (RuneSub const& sub : rune.subs)
         {
+            ASSERT_NE(uint8_t(sub.stat), 5);
             ASSERT_TRUE(seen.insert(sub.stat).second);
             ASSERT_FALSE(Restricted(rune.slot, sub.stat));
             ASSERT_EQ(sub.rolls, 1);

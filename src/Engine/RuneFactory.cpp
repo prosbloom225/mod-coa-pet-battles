@@ -16,18 +16,17 @@ namespace CoAPetBattles::Engine
         bool SlotForbids(uint8_t slot, RuneStat stat)
         {
             if (slot == 1)
-                return stat == RuneStat::DefFlat || stat == RuneStat::DefPct;
+                return stat == RuneStat::DefPct;
             if (slot == 3)
-                return stat == RuneStat::AtkFlat || stat == RuneStat::AtkPct;
+                return stat == RuneStat::PowFlat || stat == RuneStat::PowPct;
             return false;
         }
 
         std::vector<RuneStat> FreeSubStats(Rune const& rune)
         {
             std::vector<RuneStat> stats;
-            for (uint8_t id = 1; id <= RuneStatCount; ++id)
+            for (RuneStat const stat : RuneStats)
             {
-                RuneStat const stat = RuneStat(id);
                 if (stat == rune.main || SlotForbids(rune.slot, stat) || (rune.innate && rune.innate->stat == stat))
                     continue;
                 if (std::any_of(rune.subs.begin(), rune.subs.end(), [stat](RuneSub const& s) { return s.stat == stat; }))
@@ -187,13 +186,13 @@ namespace CoAPetBattles::Engine
 
     std::string RuneTitle(RuneData const& data, Rune const& rune)
     {
-        static std::array<char const*, RuneStatCount> const prefixes = { "Strong", "Tenacious", "Ferocious",
+        static std::array<char const*, 11> const prefixes = { "Strong", "Tenacious", "Ferocious",
             "Powerful", "Sturdy", "Durable", "Quick", "Fatal", "Cruel", "Resistant", "Intricate" };
         std::string title;
         if (rune.level > 0)
             title += "+" + std::to_string(rune.level) + " ";
         uint8_t const innate = rune.innate ? uint8_t(rune.innate->stat) : 0;
-        if (innate >= 1 && innate <= RuneStatCount)
+        if (innate >= 1 && innate <= prefixes.size())
             title += std::string(prefixes[innate - 1]) + " ";
         auto const set = data.sets.find(rune.set);
         title += (set == data.sets.end() ? std::string("Unknown") : set->second.name) + " Rune (" +

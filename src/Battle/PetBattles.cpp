@@ -475,7 +475,7 @@ namespace CoAPetBattles::Battle
             {
                 Store::OwnedPet const* pet = journal->Pet(petId);
                 bonuses.push_back(pet ? Engine::ComputeBonus(sPetBattleData->Data().runes, sPetBattleData->Runes(),
-                    runes->EquippedOn(petId), pet->level) : Engine::PetRuneBonus {});
+                    runes->EquippedOn(petId)) : Engine::PetRuneBonus {});
             }
             return bonuses;
         }
@@ -966,7 +966,7 @@ namespace CoAPetBattles::Battle
             uint8_t const maxLevel = catalog->Config().maxLevel;
             uint8_t const level = std::min<uint8_t>(pet->level, maxLevel);
             Engine::PetRuneBonus const bonus = Engine::ComputeBonus(sPetBattleData->Data().runes,
-                sPetBattleData->Runes(), runes->EquippedOn(pet->id), level);
+                sPetBattleData->Runes(), runes->EquippedOn(pet->id));
             if (bonus.Empty())
                 return mods;
             Engine::Stats const base = Engine::StatsForPet(*def, level, pet->quality, maxLevel, pet->breed);

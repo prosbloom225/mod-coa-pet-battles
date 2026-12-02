@@ -9,7 +9,6 @@
 
 namespace CoAPetBattles::Engine
 {
-    inline constexpr double RuneReferenceLevel = 25;
 
     struct TeamRuneAura
     {
@@ -44,7 +43,7 @@ namespace CoAPetBattles::Engine
 
     std::vector<uint8_t> ActiveSets(RuneData const& data, std::vector<Rune const*> const& equipped);
     PetRuneBonus ComputeBonus(RuneData const& data, RuneSettings const& settings,
-        std::vector<Rune const*> const& equipped, double petLevel);
+        std::vector<Rune const*> const& equipped);
     Stats ApplyStats(Stats base, PetRuneBonus const& bonus, TeamRuneAura const& team);
     double DamageTakenState(double defensePct);
 }

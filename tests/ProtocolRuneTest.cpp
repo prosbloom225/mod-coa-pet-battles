@@ -49,7 +49,7 @@ namespace
         rune.set = Engine::RuneSet::Swift;
         rune.slot = slot;
         rune.grade = 6;
-        rune.main = slot == 1 ? RuneStat::AtkFlat : RuneStat::HpFlat;
+        rune.main = slot == 1 ? RuneStat::PowFlat : RuneStat::HpFlat;
         rune.petId = petId;
         return rune;
     }
@@ -114,14 +114,14 @@ TEST(CoAPetBattlesProtocol, RuneMessageFormat)
     Rune rune = Stored(3, 2, 101);
     rune.level = 9;
     rune.main = RuneStat::Spd;
-    rune.innate = Engine::RuneSub { RuneStat::CritRate, 5, 1 };
-    rune.subs = { { RuneStat::Acc, 12, 2 } };
-    EXPECT_EQ(RuneMessage(Data(), rune), "3,4,2,6,9,7,25,8,5,11,12,2,0,0,0,0,0,0,0,0,0,0,101,77");
+    rune.innate = Engine::RuneSub { RuneStat::CritRate, 20, 1 };
+    rune.subs = { { RuneStat::Acc, 50, 2 } };
+    EXPECT_EQ(RuneMessage(Data(), rune), "3,4,2,6,9,7,228,8,20,11,50,2,0,0,0,0,0,0,0,0,0,0,101,88");
     rune.locked = true;
     rune.innate.reset();
     rune.subs.clear();
     rune.petId = 0;
-    EXPECT_EQ(RuneMessage(Data(), rune), "3,4,2,6,9,7,25,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0");
+    EXPECT_EQ(RuneMessage(Data(), rune), "3,4,2,6,9,7,228,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0");
 }
 
 TEST(CoAPetBattlesProtocol, MalformedPayloadsAreIgnored)
@@ -200,7 +200,7 @@ TEST(CoAPetBattlesProtocol, RuneStatsMessageCarriesEveryRuneStat)
     Rune crit = Stored(9, 4, 101);
     crit.main = RuneStat::CritRate;
     crit.level = 15;
-    crit.subs = { { RuneStat::DefPct, 8, 1 }, { RuneStat::Res, 5, 1 } };
+    crit.subs = { { RuneStat::DefPct, 29, 1 }, { RuneStat::Res, 18, 1 } };
     Store::RuneCollection runes(7, { crit });
     Store::Journal const journal = Pets();
     std::string const message = RuneStatsMessage(Catalog(), Data(), Engine::RuneSettings(), runes, *journal.Pet(101));

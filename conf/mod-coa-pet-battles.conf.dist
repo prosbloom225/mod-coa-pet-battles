@@ -101,20 +101,11 @@ CoAPetBattles.Ally.AnchorItemLevel = 65
 CoAPetBattles.Ally.Growth = 1.2
 CoAPetBattles.Ally.GrowthStep = 7
 
-# Runes: Scale turns Summoners War rune values into pet bonuses (0.36 gives about +100% to one stat for six
-# +15 6-star runes). Flat rune stats are measured against the reference monster and applied as a share of the
-# reference pet. CostBase is the Runes of Descension (RodItem) cost per power-up level for 1 to 6 stars;
+# Runes: rune stats are pet stats (POW, HP and SPD points, and percentages), defined in the coa_pet_rune_* world
+# tables. CostBase is the Runes of Descension (RodItem) cost per power-up level for 1 to 6 stars;
 # a level costs that times the new level. Selling refunds SellPercent of what was spent plus SellToken.
 # A won battle pays RodPerWin when its highest enemy level is at least RodMinEnemyLevel (boss pets always).
 # StorageCap limits unequipped runes; a drop over the cap is sold at once.
-CoAPetBattles.Runes.Scale = 0.36
-CoAPetBattles.Runes.ReferenceMonsterHp = 9885
-CoAPetBattles.Runes.ReferenceMonsterAtk = 823
-CoAPetBattles.Runes.ReferenceMonsterDef = 659
-CoAPetBattles.Runes.ReferenceMonsterSpd = 110
-CoAPetBattles.Runes.ReferencePetHealth = 1500
-CoAPetBattles.Runes.ReferencePetPower = 280
-CoAPetBattles.Runes.ReferencePetSpeed = 280
 CoAPetBattles.Runes.CostBase = "1 1 1 2 3 4"
 CoAPetBattles.Runes.SellToken = "1 1 2 3 4 5"
 CoAPetBattles.Runes.SellPercent = 10

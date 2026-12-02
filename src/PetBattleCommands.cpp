@@ -497,7 +497,8 @@ namespace
             for (CoAPetBattles::Engine::Rune const* rune : all)
                 handler->SendSysMessage("#" + std::to_string(rune->id) + " " + std::to_string(rune->grade) + "* " +
                     CoAPetBattles::Engine::RuneTitle(data, *rune) + " main " + std::to_string(uint32_t(rune->main)) +
-                    "=" + std::to_string(CoAPetBattles::Engine::MainValue(data, rune->main, rune->grade, rune->level)) +
+                    "=" + Acore::StringFormat("{:.1f}", CoAPetBattles::Engine::MainValue(data, rune->main, rune->grade,
+                    rune->level) / 10.0) +
                     " subs " + std::to_string(rune->subs.size()) + (rune->petId ? " on pet " +
                     std::to_string(rune->petId) : std::string()) + (rune->locked ? " locked" : ""));
             return true;
