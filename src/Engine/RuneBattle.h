@@ -3,6 +3,7 @@
 
 #include "Engine/Battle.h"
 #include "Engine/BattleTypes.h"
+#include "Engine/Rng.h"
 #include "Engine/RuneBonus.h"
 #include <cstdint>
 #include <string>
@@ -37,6 +38,7 @@ namespace CoAPetBattles::Engine
     void ApplyRunes(Pet& pet, PetRuneBonus const& bonus, TeamRuneAura const& team);
     void ApplyTeamRunes(std::vector<Pet>& team);
     uint32_t SavedHealth(Pet const& pet);
+    void ApplyWildRunes(std::vector<Pet>& team, RuneData const& data, RuneSettings const& settings, Rng& rng);
 
     double AbsorbDamage(Pet& target, double damage);
     bool RuneBlocksAura(Battle& battle, std::vector<Event>& events, Side side, int32_t index, Pet const& source);

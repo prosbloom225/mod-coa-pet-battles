@@ -339,6 +339,11 @@ namespace CoAPetBattles
             runes.storageCap = RuneWhole("StorageCap", runes.storageCap);
             runes.innateChance = std::min<uint32_t>(100, RuneWhole("InnateChance", runes.innateChance));
             runes.intangibleChance = std::min<uint32_t>(100, RuneWhole("IntangibleChance", runes.intangibleChance));
+            runes.wildRunes = sConfigMgr->GetOption<bool>("CoAPetBattles.Runes.WildRunes", runes.wildRunes);
+            runes.wildRuneLevelMin = uint8_t(std::min<uint32_t>(15,
+                RuneWhole("WildRuneLevelMin", runes.wildRuneLevelMin)));
+            runes.wildRuneLevelMax = uint8_t(std::min<uint32_t>(15,
+                RuneWhole("WildRuneLevelMax", runes.wildRuneLevelMax)));
             return runes;
         }
     }

@@ -1,4 +1,5 @@
 #include "Engine/RuneBattle.h"
+#include "Engine/RuneFactory.h"
 #include <algorithm>
 #include <cmath>
 
@@ -164,6 +165,25 @@ namespace CoAPetBattles::Engine
         if (pet.runeHealth == 1 || pet.hp <= 0)
             return static_cast<uint32_t>(pet.hp);
         return static_cast<uint32_t>(std::max(1.0, std::floor(pet.hp / pet.runeHealth + 0.5)));
+    }
+
+    void ApplyWildRunes(std::vector<Pet>& team, RuneData const& data, RuneSettings const& settings, Rng& rng)
+    {
+        if (data.Empty() || !settings.wildRunes)
+            return;
+        std::vector<PetRuneBonus> bonuses;
+        for (Pet const& pet : team)
+        {
+            std::vector<Rune> const build = RollWildBuild(data, settings, uint8_t(pet.level), rng);
+            std::vector<Rune const*> worn;
+            for (Rune const& rune : build)
+                worn.push_back(&rune);
+            bonuses.push_back(ComputeBonus(data, settings, worn));
+        }
+        TeamRuneAura const shared = SumTeam(bonuses);
+        for (size_t i = 0; i < team.size(); ++i)
+            ApplyRunes(team[i], bonuses[i], shared);
+        ApplyTeamRunes(team);
     }
 
     double AbsorbDamage(Pet& target, double damage)

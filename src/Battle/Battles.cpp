@@ -1274,6 +1274,10 @@ namespace CoAPetBattles::Battle
                 theirs.push_back(Engine::NewPet(*_catalog, species, level, std::nullopt, _rng, quality, std::nullopt));
             }
         }
+        if (wild && !boss)
+            if (Engine::RuneData const* data = _world.RuneDataOf())
+                if (Engine::RuneSettings const* settings = _world.RuneSettingsOf())
+                    Engine::ApplyWildRunes(theirs, *data, *settings, _wildRuneRng);
         auto session = std::make_shared<Session>(*this, character, std::move(mine), std::move(theirs));
         session->SetBoss(boss);
         session->SetWild(wild && !boss);

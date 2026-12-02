@@ -119,6 +119,9 @@ namespace CoAPetBattles::Engine
         uint32_t storageCap = 500;
         uint32_t innateChance = 50;
         uint32_t intangibleChance = 3;
+        bool wildRunes = true;
+        uint8_t wildRuneLevelMin = 3;
+        uint8_t wildRuneLevelMax = 9;
     };
 }
 

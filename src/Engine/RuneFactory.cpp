@@ -29,7 +29,8 @@ namespace CoAPetBattles::Engine
             {
                 if (stat == rune.main || SlotForbids(rune.slot, stat) || (rune.innate && rune.innate->stat == stat))
                     continue;
-                if (std::any_of(rune.subs.begin(), rune.subs.end(), [stat](RuneSub const& s) { return s.stat == stat; }))
+                if (std::any_of(rune.subs.begin(), rune.subs.end(),
+                    [stat](RuneSub const& s) { return s.stat == stat; }))
                     continue;
                 stats.push_back(stat);
             }
@@ -90,7 +91,8 @@ namespace CoAPetBattles::Engine
             for (auto const& [id, set] : data.sets)
                 if (set.pool == pool && set.effect != "wildcard")
                     sets.push_back(id);
-            if (boss && data.sets.contains(RuneSet::Intangible) && rng.Roll(1, 100) <= int32_t(settings.intangibleChance))
+            if (boss && data.sets.contains(RuneSet::Intangible) &&
+                rng.Roll(1, 100) <= int32_t(settings.intangibleChance))
                 return RuneSet::Intangible;
             return sets.empty() ? 0 : Pick(sets, rng);
         }
@@ -122,13 +124,38 @@ namespace CoAPetBattles::Engine
 
     Rune RollRune(RuneData const& data, RuneSettings const& settings, uint8_t highestEnemyLevel, bool boss, Rng& rng)
     {
+        return RollRuneIn(data, settings, highestEnemyLevel, boss, std::nullopt, rng);
+    }
+
+    std::vector<Rune> RollWildBuild(RuneData const& data, RuneSettings const& settings, uint8_t level, Rng& rng)
+    {
+        std::vector<Rune> build;
+        for (uint8_t slot = 1; slot <= RuneSlotCount; ++slot)
+        {
+            Rune rune = RollRuneIn(data, settings, level, false, slot, rng);
+            if (!rune.grade)
+                continue;
+            uint8_t const low = std::min(settings.wildRuneLevelMin, settings.wildRuneLevelMax);
+            uint8_t const target = std::min<uint8_t>(RuneMaxLevel,
+                uint8_t(rng.Roll(low, std::max(settings.wildRuneLevelMin, settings.wildRuneLevelMax))));
+            while (rune.level < target && PowerUpOnce(data, rune, rng))
+            {
+            }
+            build.push_back(std::move(rune));
+        }
+        return build;
+    }
+
+    Rune RollRuneIn(RuneData const& data, RuneSettings const& settings, uint8_t highestEnemyLevel, bool boss,
+        std::optional<uint8_t> slot, Rng& rng)
+    {
         Rune rune;
         RuneDropBand const* band = FindBand(data, highestEnemyLevel, boss);
         if (!band)
             return rune;
         rune.grade = uint8_t(rng.Roll(band->minGrade, band->maxGrade));
         uint8_t const rarity = RollRarity(*band, rng);
-        rune.slot = uint8_t(rng.Roll(1, RuneSlotCount));
+        rune.slot = slot ? *slot : uint8_t(rng.Roll(1, RuneSlotCount));
         auto const mains = data.slotMains.find(rune.slot);
         if (mains != data.slotMains.end() && !mains->second.empty())
             rune.main = Pick(mains->second, rng);

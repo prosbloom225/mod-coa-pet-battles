@@ -183,3 +183,24 @@ TEST(CoAPetBattlesRunes, RuneTitleUsesSwNames)
     rune.innate = RuneSub { RuneStat::CritDmg, 4, 1 };
     EXPECT_EQ(RuneTitle(Data(), rune), "Cruel Intangible Rune (2)");
 }
+
+TEST(CoAPetBattlesRunes, WildBuildFillsEverySlotWithinLevels)
+{
+    SeededRng rng(42);
+    for (int i = 0; i < 200; ++i)
+    {
+        std::vector<Rune> const build = RollWildBuild(Data(), Settings, 22, rng);
+        ASSERT_EQ(build.size(), 6u);
+        for (uint8_t slot = 1; slot <= 6; ++slot)
+        {
+            Rune const& rune = build[slot - 1];
+            EXPECT_EQ(rune.slot, slot);
+            EXPECT_TRUE(rune.grade == 5 || rune.grade == 6);
+            EXPECT_GE(rune.level, Settings.wildRuneLevelMin);
+            EXPECT_LE(rune.level, Settings.wildRuneLevelMax);
+            auto const& mains = Data().slotMains.at(slot);
+            EXPECT_NE(std::find(mains.begin(), mains.end(), rune.main), mains.end());
+            EXPECT_EQ(Data().sets.at(rune.set).pool, "wild");
+        }
+    }
+}

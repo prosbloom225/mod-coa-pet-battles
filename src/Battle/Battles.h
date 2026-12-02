@@ -9,6 +9,7 @@
 #include "Protocol/JournalMessages.h"
 #include "Scheduler.h"
 #include "Store/Journal.h"
+#include <random>
 #include <map>
 #include <memory>
 #include <optional>
@@ -193,6 +194,7 @@ namespace CoAPetBattles::Battle
         World& _world;
         Scheduler& _scheduler;
         Engine::Rng& _rng;
+        Engine::SeededRng _wildRuneRng { std::random_device {}() };
         XpRule _xpRule = XpRule::Encounter;
         bool _oneCapturePerBattle = true;
         std::set<uint64_t> _ownedIdClients;

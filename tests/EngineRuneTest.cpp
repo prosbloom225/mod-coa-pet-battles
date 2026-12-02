@@ -1,6 +1,7 @@
 #include "Engine/Round.h"
 #include "Engine/RuneBattle.h"
 #include "FixtureReader.h"
+#include "RuneFixture.h"
 #include <gtest/gtest.h>
 #include <algorithm>
 
@@ -246,4 +247,28 @@ TEST(CoAPetBattlesEngine, TeamAurasSumAcrossPets)
     TeamRuneAura const team = SumTeam({ fight, both, {} });
     EXPECT_NEAR(team.powerPct, 5.8, 1e-9);
     EXPECT_NEAR(team.resist, 3.6, 1e-9);
+}
+
+TEST(CoAPetBattlesEngine, WildRunesRaiseEnemyStats)
+{
+    static RuneData const data = Testing::LoadRuneData();
+    SeededRng rng(5);
+    std::vector<Pet> team { MakePet(Strike), MakePet(Strike) };
+    for (Pet& pet : team)
+        pet.level = 22;
+    ApplyWildRunes(team, data, RuneSettings(), rng);
+    for (Pet const& pet : team)
+    {
+        EXPECT_TRUE(pet.power > 100 || pet.max > 1000 || pet.speed > 100);
+        EXPECT_TRUE(std::any_of(pet.auras.begin(), pet.auras.end(), [](Aura const& a) { return a.id == RuneAuraId; }));
+    }
+}
+
+TEST(CoAPetBattlesEngine, NoRuneDataLeavesWildEnemiesAlone)
+{
+    SeededRng rng(5);
+    std::vector<Pet> team { MakePet(Strike) };
+    ApplyWildRunes(team, RuneData(), RuneSettings(), rng);
+    EXPECT_DOUBLE_EQ(team[0].power, 100);
+    EXPECT_TRUE(team[0].auras.empty());
 }

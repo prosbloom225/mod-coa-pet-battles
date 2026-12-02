@@ -116,6 +116,12 @@ CoAPetBattles.Runes.StorageCap = 500
 CoAPetBattles.Runes.InnateChance = 50
 CoAPetBattles.Runes.IntangibleChance = 3
 
+# Wild pets wear a rolled rune build: one rune per slot from their level's drop band, each powered up to a random
+# level from WildRuneLevelMin to WildRuneLevelMax. 0 turns wild runes off.
+CoAPetBattles.Runes.WildRunes = 1
+CoAPetBattles.Runes.WildRuneLevelMin = 3
+CoAPetBattles.Runes.WildRuneLevelMax = 9
+
 # Combat log: battle hits, damage-over-time ticks, heals, dodges and misses, and deaths appear in the battling
 # player's combat log, with the stand-ins as source and target and each ability's visual spell as the spell.
 # 0 turns it off.
