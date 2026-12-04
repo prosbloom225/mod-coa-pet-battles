@@ -38,6 +38,7 @@ namespace CoAPetBattles::Battle
         bool InBattle(Player* player) const;
         FeedOutcome FeedHurtPets(Player* player, std::optional<uint32_t> onlyItem);
         size_t StandIns(Player* player) const;
+        std::vector<Engine::Pet> Enemies(Player* player) const;
 
     private:
         PetBattles();

@@ -344,6 +344,11 @@ namespace CoAPetBattles
                 RuneWhole("WildRuneLevelMin", runes.wildRuneLevelMin)));
             runes.wildRuneLevelMax = uint8_t(std::min<uint32_t>(15,
                 RuneWhole("WildRuneLevelMax", runes.wildRuneLevelMax)));
+            runes.wildRuneLevelAt20 = uint8_t(std::min<uint32_t>(15,
+                RuneWhole("WildRuneLevelAt20", runes.wildRuneLevelAt20)));
+            runes.wildRuneLevelAt25 = uint8_t(std::min<uint32_t>(15,
+                RuneWhole("WildRuneLevelAt25", runes.wildRuneLevelAt25)));
+            runes.bossRunes = sConfigMgr->GetOption<bool>("CoAPetBattles.Runes.BossRunes", runes.bossRunes);
             return runes;
         }
     }

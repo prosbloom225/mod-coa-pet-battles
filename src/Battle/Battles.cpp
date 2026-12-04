@@ -1059,6 +1059,14 @@ namespace CoAPetBattles::Battle
         return _sessions.count(character) != 0;
     }
 
+    std::vector<Engine::Pet> Battles::EnemiesOf(uint64_t character) const
+    {
+        auto const found = _sessions.find(character);
+        if (found == _sessions.end())
+            return {};
+        return found->second->Eng().pets[1];
+    }
+
     void Battles::Unregister(uint64_t character, Session const* session)
     {
         auto const found = _sessions.find(character);
@@ -1278,6 +1286,12 @@ namespace CoAPetBattles::Battle
             if (Engine::RuneData const* data = _world.RuneDataOf())
                 if (Engine::RuneSettings const* settings = _world.RuneSettingsOf())
                     Engine::ApplyWildRunes(theirs, *data, *settings, _wildRuneRng);
+        if (boss && enemies)
+            if (Engine::RuneData const* data = _world.RuneDataOf())
+                if (Engine::RuneSettings const* settings = _world.RuneSettingsOf())
+                    for (size_t i = 0; i < theirs.size() && i < enemies->size(); ++i)
+                        if ((*enemies)[i].boss)
+                            Engine::ApplyBossRunes(theirs[i], *data, *settings, (*enemies)[i].boss);
         auto session = std::make_shared<Session>(*this, character, std::move(mine), std::move(theirs));
         session->SetBoss(boss);
         session->SetWild(wild && !boss);

@@ -10,6 +10,7 @@
 #include "GameTime.h"
 #include "PetBattleDataStore.h"
 #include "Player.h"
+#include "Engine/RuneBattle.h"
 #include "Engine/RuneFactory.h"
 #include "Store/PetJournalStore.h"
 #include "Store/PetRuneStore.h"
@@ -90,6 +91,7 @@ namespace
                 { "fight", HandleFight, SEC_GAMEMASTER, Console::No },
                 { "send", HandleSend, SEC_GAMEMASTER, Console::No },
                 { "state", HandleState, SEC_GAMEMASTER, Console::No },
+                { "enemies", HandleEnemies, SEC_GAMEMASTER, Console::No },
                 { "wild", HandleWild, SEC_GAMEMASTER, Console::No },
                 { "follower", HandleFollower, SEC_GAMEMASTER, Console::No },
                 { "ally", HandleAlly, SEC_GAMEMASTER, Console::No },
@@ -344,6 +346,24 @@ namespace
                 return false;
             handler->SendSysMessage(std::string("Pet battle: ") + (sPetBattles->InBattle(player) ? "active" : "none") +
                 ", stand-ins " + std::to_string(sPetBattles->StandIns(player)));
+            return true;
+        }
+
+        static bool HandleEnemies(ChatHandler* handler)
+        {
+            Player* player = handler->getSelectedPlayerOrSelf();
+            if (!player)
+                return false;
+            std::vector<CoAPetBattles::Engine::Pet> const enemies = sPetBattles->Enemies(player);
+            handler->SendSysMessage("Enemy pets: " + std::to_string(enemies.size()));
+            for (size_t i = 0; i < enemies.size(); ++i)
+            {
+                CoAPetBattles::Engine::Pet const& pet = enemies[i];
+                handler->SendSysMessage(Acore::StringFormat("Enemy {}: {} level {} health {}/{} power {} speed {}, "
+                    "runes {}", i + 1, pet.name, uint32(pet.level), uint32(pet.hp), uint32(pet.max),
+                    uint32(pet.power), uint32(pet.speed),
+                    CoAPetBattles::Engine::WearsRunes(pet) ? "worn" : "none"));
+            }
             return true;
         }
 

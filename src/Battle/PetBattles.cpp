@@ -1242,4 +1242,9 @@ namespace CoAPetBattles::Battle
     {
         return player ? _world->StandIns(Character(player)) : 0;
     }
+
+    std::vector<Engine::Pet> PetBattles::Enemies(Player* player) const
+    {
+        return player && _battles ? _battles->EnemiesOf(Character(player)) : std::vector<Engine::Pet>();
+    }
 }

@@ -105,6 +105,37 @@ namespace CoAPetBattles::Engine
             RuneStat const stat = Pick(free, rng);
             rune.subs.push_back({ stat, RollValue(data, stat, rune.grade, rng), 1 });
         }
+
+        bool AddBossSub(RuneData const& data, Rune& rune, RuneStat stat)
+        {
+            auto const range = data.sub.find({ stat, rune.grade });
+            if (range == data.sub.end() || SlotForbids(rune.slot, stat) || stat == rune.main ||
+                std::any_of(rune.subs.begin(), rune.subs.end(),
+                    [stat](RuneSub const& sub) { return sub.stat == stat; }))
+                return false;
+            rune.subs.push_back({ stat, (range->second.min + range->second.max) / 2, 1 });
+            return true;
+        }
+
+        Rune MakeBossRune(RuneData const& data, uint8_t slot, RuneStat main, uint8_t set,
+            std::array<RuneStat, 4> const& subs)
+        {
+            Rune rune;
+            rune.slot = slot;
+            rune.grade = RuneGradeCount;
+            rune.level = RuneMaxLevel;
+            rune.main = main;
+            rune.set = set;
+            for (RuneStat stat : subs)
+                AddBossSub(data, rune, stat);
+            for (RuneStat stat : RuneStats)
+            {
+                if (rune.subs.size() == RuneMaxSubs)
+                    break;
+                AddBossSub(data, rune, stat);
+            }
+            return rune;
+        }
     }
 
     int32_t MainValue(RuneData const& data, RuneStat stat, uint8_t grade, uint8_t level)
@@ -136,12 +167,62 @@ namespace CoAPetBattles::Engine
             if (!rune.grade)
                 continue;
             uint8_t const low = std::min(settings.wildRuneLevelMin, settings.wildRuneLevelMax);
-            uint8_t const target = std::min<uint8_t>(RuneMaxLevel,
-                uint8_t(rng.Roll(low, std::max(settings.wildRuneLevelMin, settings.wildRuneLevelMax))));
+            uint8_t const high = std::max(settings.wildRuneLevelMin, settings.wildRuneLevelMax);
+            uint8_t const ordinaryHigh = std::min<uint8_t>(RuneMaxLevel, high);
+            uint8_t const start = std::clamp<uint8_t>(level, 20, 25);
+            uint8_t const lowCap = std::min(settings.wildRuneLevelAt20, settings.wildRuneLevelAt25);
+            uint8_t const highCap = std::max(settings.wildRuneLevelAt20, settings.wildRuneLevelAt25);
+            uint8_t const cap = uint8_t(settings.wildRuneLevelAt20 +
+                (int16_t(settings.wildRuneLevelAt25) - settings.wildRuneLevelAt20) * (start - 20) / 5);
+            int32_t const rollLow = std::min(low, ordinaryHigh);
+            uint8_t const rollHigh = std::clamp(std::clamp(cap, lowCap, highCap),
+                uint8_t(rollLow), ordinaryHigh);
+            uint8_t const target = std::min<uint8_t>(RuneMaxLevel, uint8_t(rng.Roll(rollLow, rollHigh)));
             while (rune.level < target && PowerUpOnce(data, rune, rng))
             {
             }
             build.push_back(std::move(rune));
+        }
+        return build;
+    }
+
+    std::vector<Rune> BuildBossRunes(RuneData const& data, RuneSettings const&, uint32_t bossEntry)
+    {
+        std::vector<Rune> build;
+        if (data.Empty())
+            return build;
+        std::array<RuneStat, 4> const hpSubs = { RuneStat::HpPct, RuneStat::Res, RuneStat::Acc, RuneStat::HpFlat };
+        std::array<RuneStat, 4> const damageSubs = { RuneStat::PowPct, RuneStat::CritRate, RuneStat::CritDmg,
+            RuneStat::Spd };
+        std::array<RuneStat, 4> const speedSubs = { RuneStat::Spd, RuneStat::PowPct, RuneStat::CritRate,
+            RuneStat::Acc };
+        uint8_t const archetype = uint8_t(bossEntry % 3);
+        std::array<uint8_t, RuneSlotCount> const defensiveSets = { RuneSet::Energy, RuneSet::Energy,
+            RuneSet::Will, RuneSet::Will, RuneSet::Guard, RuneSet::Guard };
+        std::array<uint8_t, RuneSlotCount> const offensiveSets = { RuneSet::Rage, RuneSet::Rage,
+            RuneSet::Vampire, RuneSet::Vampire, RuneSet::Destroy, RuneSet::Destroy };
+        std::array<uint8_t, RuneSlotCount> const utilitySets = { RuneSet::Swift, RuneSet::Swift,
+            RuneSet::Seal, RuneSet::Seal, RuneSet::Fight, RuneSet::Fight };
+        for (uint8_t slot = 1; slot <= RuneSlotCount; ++slot)
+        {
+            RuneStat main = slot == 1 ? RuneStat::PowFlat : RuneStat::HpPct;
+            std::array<RuneStat, 4> const* subs = &hpSubs;
+            uint8_t set = defensiveSets[slot - 1];
+            if (archetype == 1)
+            {
+                set = offensiveSets[slot - 1];
+                subs = &damageSubs;
+                if (slot == 2 || slot == 4 || slot == 6)
+                    main = RuneStat::PowPct;
+            }
+            else if (archetype == 2)
+            {
+                set = utilitySets[slot - 1];
+                subs = &speedSubs;
+                if (slot == 2 || slot == 4 || slot == 6)
+                    main = RuneStat::Spd;
+            }
+            build.push_back(MakeBossRune(data, slot, main, set, *subs));
         }
         return build;
     }

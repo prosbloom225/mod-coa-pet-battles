@@ -39,6 +39,8 @@ namespace CoAPetBattles::Engine
     void ApplyTeamRunes(std::vector<Pet>& team);
     uint32_t SavedHealth(Pet const& pet);
     void ApplyWildRunes(std::vector<Pet>& team, RuneData const& data, RuneSettings const& settings, Rng& rng);
+    void ApplyBossRunes(Pet& boss, RuneData const& data, RuneSettings const& settings, uint32_t bossEntry);
+    bool WearsRunes(Pet const& pet);
 
     double AbsorbDamage(Pet& target, double damage);
     bool RuneBlocksAura(Battle& battle, std::vector<Event>& events, Side side, int32_t index, Pet const& source);

@@ -186,6 +186,28 @@ namespace CoAPetBattles::Engine
         ApplyTeamRunes(team);
     }
 
+    void ApplyBossRunes(Pet& boss, RuneData const& data, RuneSettings const& settings, uint32_t bossEntry)
+    {
+        if (!settings.bossRunes)
+            return;
+        std::vector<Rune> const build = BuildBossRunes(data, settings, bossEntry);
+        if (build.empty())
+            return;
+        std::vector<Rune const*> worn;
+        for (Rune const& rune : build)
+            worn.push_back(&rune);
+        ApplyRunes(boss, ComputeBonus(data, settings, worn), {});
+        std::vector<Pet> team { boss };
+        ApplyTeamRunes(team);
+        boss.auras = std::move(team.front().auras);
+    }
+
+    bool WearsRunes(Pet const& pet)
+    {
+        return std::any_of(pet.auras.begin(), pet.auras.end(),
+            [](Aura const& aura) { return aura.id == RuneAuraId; });
+    }
+
     double AbsorbDamage(Pet& target, double damage)
     {
         for (Aura& aura : target.auras)

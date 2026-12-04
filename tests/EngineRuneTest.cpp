@@ -1,5 +1,6 @@
 #include "Engine/Round.h"
 #include "Engine/RuneBattle.h"
+#include "Engine/RuneFactory.h"
 #include "FixtureReader.h"
 #include "RuneFixture.h"
 #include <gtest/gtest.h>
@@ -261,6 +262,25 @@ TEST(CoAPetBattlesEngine, WildRunesRaiseEnemyStats)
     {
         EXPECT_TRUE(pet.power > 100 || pet.max > 1000 || pet.speed > 100);
         EXPECT_TRUE(std::any_of(pet.auras.begin(), pet.auras.end(), [](Aura const& a) { return a.id == RuneAuraId; }));
+    }
+}
+
+TEST(CoAPetBattlesEngine, WildRuneLevelTargetsScaleByEnemyLevel)
+{
+    RuneSettings settings;
+    SeededRng lowRng(5);
+    std::vector<Rune> const low = RollWildBuild(Testing::LoadRuneData(), settings, 20, lowRng);
+    ASSERT_EQ(low.size(), RuneSlotCount);
+    for (Rune const& rune : low)
+        EXPECT_LE(rune.level, settings.wildRuneLevelAt20);
+
+    SeededRng highRng(5);
+    std::vector<Rune> const high = RollWildBuild(Testing::LoadRuneData(), settings, 25, highRng);
+    ASSERT_EQ(high.size(), RuneSlotCount);
+    for (Rune const& rune : high)
+    {
+        EXPECT_GE(rune.level, settings.wildRuneLevelMin);
+        EXPECT_LE(rune.level, settings.wildRuneLevelAt25);
     }
 }
 

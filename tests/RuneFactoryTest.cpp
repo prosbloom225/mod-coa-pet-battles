@@ -1,4 +1,5 @@
 #include "Engine/RuneFactory.h"
+#include "Engine/RuneBonus.h"
 #include "RuneFixture.h"
 #include <gtest/gtest.h>
 #include <algorithm>
@@ -164,6 +165,28 @@ TEST(CoAPetBattlesRunes, PowerUpAddsThenBoostsSubs)
         ASSERT_TRUE(PowerUpOnce(Data(), legend, rng));
     EXPECT_FALSE(PowerUpOnce(Data(), legend, rng));
     EXPECT_EQ(legend.level, 15);
+}
+
+TEST(CoAPetBattlesRunes, BossBuildsUseSixStarLegendaryRunesAndCuratedSets)
+{
+    for (uint32_t bossEntry : { 12118u, 11502u, 12056u })
+    {
+        std::vector<Rune> const build = BuildBossRunes(Data(), Settings, bossEntry);
+        ASSERT_EQ(build.size(), RuneSlotCount);
+        for (size_t i = 0; i < build.size(); ++i)
+        {
+            EXPECT_EQ(build[i].slot, i + 1);
+            EXPECT_EQ(build[i].grade, 6);
+            EXPECT_EQ(build[i].level, RuneMaxLevel);
+            EXPECT_EQ(Rarity(build[i]), 4);
+        }
+        std::vector<Rune const*> equipped;
+        for (Rune const& rune : build)
+            equipped.push_back(&rune);
+        EXPECT_FALSE(ActiveSets(Data(), equipped).empty());
+    }
+    EXPECT_NE(BuildBossRunes(Data(), Settings, 12118)[0].set,
+        BuildBossRunes(Data(), Settings, 11502)[0].set);
 }
 
 TEST(CoAPetBattlesRunes, RuneTitleUsesSwNames)

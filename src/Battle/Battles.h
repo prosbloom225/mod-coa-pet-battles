@@ -161,6 +161,7 @@ namespace CoAPetBattles::Battle
         uint32_t Clean(uint64_t character);
         void Watchdog();
         bool InBattle(uint64_t character) const;
+        std::vector<Engine::Pet> EnemiesOf(uint64_t character) const;
         void EndAll();
         void UseCatalog(std::shared_ptr<Engine::Catalog const> catalog);
 

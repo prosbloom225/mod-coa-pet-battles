@@ -121,7 +121,10 @@ namespace CoAPetBattles::Engine
         uint32_t intangibleChance = 3;
         bool wildRunes = true;
         uint8_t wildRuneLevelMin = 3;
-        uint8_t wildRuneLevelMax = 9;
+        uint8_t wildRuneLevelMax = 12;
+        uint8_t wildRuneLevelAt20 = 9;
+        uint8_t wildRuneLevelAt25 = 12;
+        bool bossRunes = true;
     };
 }
 
