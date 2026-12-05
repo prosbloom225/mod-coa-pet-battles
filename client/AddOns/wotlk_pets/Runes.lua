@@ -424,6 +424,7 @@ end
 local RefreshDrops
 local ResolveDrop
 local pendingDrops = {}
+local dropUpgrades = {}
 
 ResolveDrop = function(id)
     for index, pendingId in ipairs(pendingDrops) do
@@ -449,8 +450,14 @@ local function BuildDropCard(index)
         button:SetScript("OnClick", onClick)
         return button
     end
+    card.id = nil
     card.up = Button(78, "Upgrade", function()
-        if card.rune then PowerUp(card.rune, 9); ResolveDrop(card.rune.id) end
+        if not card.rune then return end
+        local target = card.rune.level < 9 and 9 or card.rune.level < 12 and 12 or 15
+        if PowerUp(card.rune, target) then
+            dropUpgrades[card.rune.id] = target
+            card.up:Disable()
+        end
     end)
     card.sell = Button(46, "Sell", function()
         if card.rune then StaticPopup_Show("WOTLK_RUNES_DROP_SELL", Refund(card.rune), card.rune.id) end
@@ -475,12 +482,18 @@ RefreshDrops = function()
         local rune = R.runes[drop.pending[drop.offset + index - 1]]
         if rune then
             card.rune = rune
-            card.text:SetText(table.concat(Describe(rune), "\n"))
-            card.up:SetText("To +9 (" .. UpCost(rune, 9) .. ")")
+            card.id = rune.id
+            local lines = Describe(rune)
+            card.text:SetText(table.concat(lines, "\n"))
+            local target = rune.level < 9 and 9 or rune.level < 12 and 12 or 15
+            card.up:SetText("To +" .. target .. " (" .. UpCost(rune, target) .. ")")
+            card.up:SetShown(rune.level < 15)
+            if dropUpgrades[rune.id] then card.up:Disable() else card.up:Enable() end
             card.sell:SetText("Sell (" .. Refund(rune) .. ")")
             card:Show()
         else
             card.rune = nil
+            card.id = nil
             card:Hide()
         end
     end
@@ -544,14 +557,17 @@ AcoreLib.On("pbj", "rbegin2", function() R.runes = {}; R.stats = {}; R.syncing =
 AcoreLib.On("pbj", "rune2", function(p)
     local r = Parse(p); if not r then return end
     R.runes[r.id] = r
-    if not R.syncing then Redraw() end
+    if dropUpgrades[r.id] and r.level >= dropUpgrades[r.id] then
+        dropUpgrades[r.id] = nil
+    end
+    if not R.syncing then Redraw(); if drop then RefreshDrops() end end
 end)
 AcoreLib.On("pbj", "rdone2", function()
     R.synced = true; R.syncing = false; Redraw()
     if drop and #pendingDrops > 0 then drop.hidden = false; RefreshDrops(); drop:Show() end
 end)
 AcoreLib.On("pbj", "rgone2", function(p)
-    local id = Num(p); R.runes[id] = nil
+    local id = Num(p); R.runes[id] = nil; dropUpgrades[id] = nil
     if R.sel == id then R.sel = nil end
     Redraw()
 end)
@@ -569,6 +585,18 @@ AcoreLib.On("pbj", "rerr2", function(p)
         InBattle = "Runes cannot change during a pet battle.", CannotPay = "Not enough Runes of Descension.",
         MaxLevel = "That rune cannot go higher.", NoPet = "Select one of your pets first.",
         NoRune = "That rune no longer exists." })[p] or p
+    local failed = false
+    if drop then
+        for index = 1, 3 do
+            local card = drop.cards[index]
+            if card and card.id and dropUpgrades[card.id] then
+                dropUpgrades[card.id] = nil
+                failed = true
+                break
+            end
+        end
+    end
+    if failed then RefreshDrops() end
     UIErrorsFrame:AddMessage(text, 1, 0.2, 0.2)
 end)
 AcoreLib.On("pbj", "rdrop2", function(p)
