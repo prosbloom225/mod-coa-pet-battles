@@ -1228,6 +1228,11 @@ namespace CoAPetBattles::Battle
         return player && _battles && _battles->InBattle(Character(player));
     }
 
+    bool PetBattles::ToggleAutoplay(Player* player)
+    {
+        return player && _battles && _battles->ToggleAutoplay(Character(player));
+    }
+
     FeedOutcome PetBattles::FeedHurtPets(Player* player, std::optional<uint32_t> onlyItem)
     {
         if (!player || !_battles)

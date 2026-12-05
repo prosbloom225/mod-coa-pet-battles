@@ -353,3 +353,87 @@ TEST(CoAPetBattlesLifecycle, SpeciesClientGetsNoPetDetails)
     for (std::string const action : { "pstat", "pinfo", "pabil", "pcd" })
         EXPECT_FALSE(arena.world.SentStartingWith("pbt|" + action + "|")) << action;
 }
+
+TEST(CoAPetBattlesLifecycle, AutoplayFinishesTheBattleWithoutCommands)
+{
+    Arena arena;
+    ASSERT_TRUE(arena.battles.ToggleAutoplay(7));
+    arena.Start();
+    arena.RunFor(600000);
+    EXPECT_TRUE(arena.world.Sent("pbt|end|win"));
+    EXPECT_TRUE(arena.world.refused.empty());
+}
+
+TEST(CoAPetBattlesLifecycle, AutoplaySwapsAfterAFaintAndPlaysToTheEnd)
+{
+    Arena arena;
+    arena.battles.ToggleAutoplay(7);
+    arena.battles.Message(7, "pbt", "start", std::to_string(arena.world.enemy) + "@25");
+    arena.RunFor(600000);
+    EXPECT_TRUE(arena.world.SentStartingWith("pbt|turn|force;"));
+    EXPECT_TRUE(arena.world.SentStartingWith("pbt|end|"));
+    EXPECT_TRUE(arena.world.refused.empty());
+}
+
+TEST(CoAPetBattlesLifecycle, AutoplayOffHandsTheTurnBack)
+{
+    Arena arena;
+    arena.battles.ToggleAutoplay(7);
+    arena.Start();
+    arena.RunFor(5000);
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|act|P,"));
+    EXPECT_FALSE(arena.battles.ToggleAutoplay(7));
+    arena.RunFor(600000);
+    EXPECT_FALSE(arena.world.SentStartingWith("pbt|end|"));
+    EXPECT_TRUE(arena.battles.InBattle(7));
+}
+
+TEST(CoAPetBattlesLifecycle, AutoplayOnWhileATurnWaitsPlaysIt)
+{
+    Arena arena;
+    arena.Start();
+    arena.RunFor(3000);
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|turn|go;"));
+    arena.battles.ToggleAutoplay(7);
+    arena.RunFor(600000);
+    EXPECT_TRUE(arena.world.Sent("pbt|end|win"));
+}
+
+TEST(CoAPetBattlesLifecycle, AutoplayLastsForLaterBattles)
+{
+    Arena arena;
+    arena.battles.ToggleAutoplay(7);
+    arena.Start();
+    arena.RunFor(600000);
+    ASSERT_TRUE(arena.world.Sent("pbt|end|win"));
+    arena.world.sent.clear();
+    arena.Start();
+    arena.RunFor(600000);
+    EXPECT_TRUE(arena.world.Sent("pbt|end|win"));
+    EXPECT_TRUE(arena.world.refused.empty());
+}
+
+TEST(CoAPetBattlesLifecycle, AutoplayWithAManualMovePlaysOneRound)
+{
+    Arena arena;
+    arena.battles.ToggleAutoplay(7);
+    arena.Start();
+    arena.RunFor(2700);
+    ASSERT_TRUE(arena.world.SentStartingWith("pbt|turn|go;"));
+    arena.battles.Message(7, "pbt", "cmd", "A1");
+    arena.battles.ToggleAutoplay(7);
+    arena.battles.ToggleAutoplay(7);
+    arena.RunFor(1000);
+    EXPECT_TRUE(arena.world.refused.empty());
+    EXPECT_EQ(std::count_if(arena.world.sent.begin(), arena.world.sent.end(),
+        [](std::string const& line) { return line.rfind("pbt|act|P,", 0) == 0; }), 1);
+}
+
+TEST(CoAPetBattlesLifecycle, LogoutClearsAutoplay)
+{
+    Arena arena;
+    arena.battles.ToggleAutoplay(7);
+    ASSERT_TRUE(arena.battles.Autoplays(7));
+    arena.battles.Logout(7);
+    EXPECT_FALSE(arena.battles.Autoplays(7));
+}

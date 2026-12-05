@@ -36,6 +36,7 @@ namespace CoAPetBattles::Battle
         bool IsFollower(ObjectGuid guid) const;
         void Shutdown();
         bool InBattle(Player* player) const;
+        bool ToggleAutoplay(Player* player);
         FeedOutcome FeedHurtPets(Player* player, std::optional<uint32_t> onlyItem);
         size_t StandIns(Player* player) const;
         std::vector<Engine::Pet> Enemies(Player* player) const;

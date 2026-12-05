@@ -161,6 +161,8 @@ namespace CoAPetBattles::Battle
         uint32_t Clean(uint64_t character);
         void Watchdog();
         bool InBattle(uint64_t character) const;
+        bool ToggleAutoplay(uint64_t character);
+        bool Autoplays(uint64_t character) const { return _autoplay.contains(character); }
         std::vector<Engine::Pet> EnemiesOf(uint64_t character) const;
         void EndAll();
         void UseCatalog(std::shared_ptr<Engine::Catalog const> catalog);
@@ -199,6 +201,7 @@ namespace CoAPetBattles::Battle
         XpRule _xpRule = XpRule::Encounter;
         bool _oneCapturePerBattle = true;
         std::set<uint64_t> _ownedIdClients;
+        std::set<uint64_t> _autoplay;
         std::map<uint64_t, std::shared_ptr<Session>> _sessions;
         std::multimap<uint64_t, std::weak_ptr<Session>> _lingering;
     };

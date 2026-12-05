@@ -97,6 +97,7 @@ namespace
                 { "ally", HandleAlly, SEC_GAMEMASTER, Console::No },
                 { "challenge", HandleChallenge, SEC_PLAYER, Console::No },
                 { "feed", HandleFeed, SEC_PLAYER, Console::No },
+                { "auto", HandleAuto, SEC_PLAYER, Console::No },
                 { "boss", HandleBoss, SEC_GAMEMASTER, Console::No },
                 { "bosschallenge", HandleBossChallenge, SEC_GAMEMASTER, Console::No },
                 { "bossvictories", HandleBossVictories, SEC_GAMEMASTER, Console::No },
@@ -475,6 +476,15 @@ namespace
             handler->SendErrorMessage("No wild pet within " +
                 std::to_string(static_cast<int>(sPetBattleData->Wild().challengeRange)) + " yards.", false);
             return false;
+        }
+
+        static bool HandleAuto(ChatHandler* handler)
+        {
+            Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+            if (!player)
+                return false;
+            handler->SendSysMessage(sPetBattles->ToggleAutoplay(player) ? "Auto battle on." : "Auto battle off.");
+            return true;
         }
 
         static bool HandleBoss(ChatHandler* handler)

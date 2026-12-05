@@ -14,6 +14,7 @@ namespace CoAPetBattles::Battle
     namespace
     {
         constexpr uint32_t IdleTimeoutSeconds = 300;
+constexpr uint64_t AutoplayDelayMs = 1000;
         constexpr uint32_t PreviewBase = 9100000;
         constexpr uint32_t SpawnEffect = 52096;
         constexpr uint32_t PoofEffect = 12244;
@@ -455,6 +456,7 @@ namespace CoAPetBattles::Battle
             }
             Engine::Pet const& pet = _eng.Current(Side::P);
             _waiting = true;
+            ++_turnSerial;
             _lastAct = _world.UnixNow();
             SendInfo();
             if (!force && pet.hp > 0 && (pet.channel || Engine::CantAct(nullptr, pet)))
@@ -487,6 +489,23 @@ namespace CoAPetBattles::Battle
             _turn = std::string(force ? "force" : "go") + ";" + N(pet.cd[0]) + "," + N(pet.cd[1]) + "," +
                 N(pet.cd[2]) + ";" + (trap ? "1" : "0");
             Send("turn", _turn);
+            ScheduleAutoplay();
+        }
+
+        void ScheduleAutoplay()
+        {
+            if (_over || !_waiting || !_battles.Autoplays(_character))
+                return;
+            std::shared_ptr<Session> self = shared_from_this();
+            uint32_t const serial = _turnSerial;
+            _battles.GetScheduler().After(AutoplayDelayMs, [self, serial]
+            {
+                if (self->_over || !self->_waiting || self->_turnSerial != serial ||
+                    !self->_battles.Autoplays(self->_character))
+                    return;
+                if (std::optional<std::string> const move = self->AutoplayMove())
+                    self->Command(*move);
+            });
         }
 
         void PlayRound(Engine::RoundResult result)
@@ -951,6 +970,29 @@ namespace CoAPetBattles::Battle
             return std::nullopt;
         }
 
+        std::optional<std::string> HealthiestSwap() const
+        {
+            std::vector<Engine::Pet> const& team = _eng.Team(Side::P);
+            std::optional<int32_t> best;
+            for (int32_t slot = 1; slot <= static_cast<int32_t>(team.size()); ++slot)
+                if (slot != _eng.Active(Side::P) && team[slot - 1].hp > 0 &&
+                    (!best || team[slot - 1].hp > team[*best - 1].hp))
+                    best = slot;
+            return best ? Legal("S" + std::to_string(*best)) : std::nullopt;
+        }
+
+        std::optional<std::string> AutoplayMove()
+        {
+            if (_eng.Current(Side::P).hp <= 0)
+                return HealthiestSwap();
+            if (std::optional<std::string> const chosen = Legal(Engine::AI(_eng, Side::P)))
+                return chosen;
+            for (std::string const ability : { "A1", "A2", "A3" })
+                if (std::optional<std::string> const legal = Legal(ability))
+                    return legal;
+            return HealthiestSwap();
+        }
+
         void Command(std::string const& payload)
         {
             if (_over || !_waiting)
@@ -1028,6 +1070,7 @@ namespace CoAPetBattles::Battle
         bool _wild = false;
         bool _over = false;
         bool _waiting = false;
+        uint32_t _turnSerial = 0;
         std::string _turn;
         uint32_t _lastAct = 0;
         std::array<uint64_t, 2> _handles { 0, 0 };
@@ -1338,9 +1381,21 @@ namespace CoAPetBattles::Battle
         session->End("loss", true);
     }
 
+    bool Battles::ToggleAutoplay(uint64_t character)
+    {
+        if (_autoplay.erase(character))
+            return false;
+        _autoplay.insert(character);
+        auto const found = _sessions.find(character);
+        if (found != _sessions.end())
+            found->second->ScheduleAutoplay();
+        return true;
+    }
+
     void Battles::Logout(uint64_t character)
     {
         _ownedIdClients.erase(character);
+        _autoplay.erase(character);
         auto const found = _sessions.find(character);
         if (found != _sessions.end())
         {

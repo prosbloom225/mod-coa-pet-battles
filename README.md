@@ -88,6 +88,9 @@ messages and the `pbj` journal messages.
   logout, restart, the account rule, bots, the three capture outcomes, the journal messages and 24 random battles. The
   unit tests replay every session through the C++ code and require identical messages, delays, stand-in spawns, rolls
   and final journals.
+- **Autoplay**: `.petbattle auto` (any player) toggles autoplay for the character's current and later battles until
+  typed again or the character logs out. One second after each turn prompt the server submits a legal move: the enemy
+  AI's choice for the active pet, or the living pet with the most health after a faint. It never traps.
 - **GM commands**: `.petbattle fight <species>[@level] ...` (up to three enemies, level 5 by default) starts a battle for
   the selected player or yourself; `.petbattle send <module|action|payload>` acts as that player's addon.
 
