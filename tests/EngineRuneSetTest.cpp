@@ -178,6 +178,18 @@ TEST(CoAPetBattlesRuneSets, RevengeCountersOnceWithoutProcs)
     EXPECT_EQ(counters, 1u);
     EXPECT_EQ(enemyHits, 2u);
     EXPECT_EQ(Count(result.events, "heal", "E"), 1u);
+    auto const initialHit = std::find_if(result.events.begin(), result.events.end(), [](Event const& event)
+    {
+        return event.kind == "dmg" && event.Text("side") == "P";
+    });
+    ASSERT_NE(initialHit, result.events.end());
+    EXPECT_TRUE(initialHit->Flag("more"));
+    auto const counterHit = std::find_if(std::next(initialHit), result.events.end(), [](Event const& event)
+    {
+        return event.kind == "dmg" && event.Text("side") == "E" && event.Flag("runeCounter");
+    });
+    ASSERT_NE(counterHit, result.events.end());
+    EXPECT_FALSE(counterHit->Flag("more"));
 }
 
 TEST(CoAPetBattlesRuneSets, RevengeSkipsNonDamagingSlotOne)

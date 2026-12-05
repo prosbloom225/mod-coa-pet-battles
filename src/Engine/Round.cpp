@@ -396,6 +396,9 @@ namespace CoAPetBattles::Engine
             if (pet.family == "Dragonkin" && PassiveActive(pet) && hpBefore >= tgt.max * 0.5 &&
                 tgt.hp < tgt.max * 0.5 && tgt.hp > 0)
                 pet.dragonRound = b.round + 1;
+            bool const revengeReady = !b.runeCounter && dmg > 0 && pet.hp > 0 &&
+                HasRuneSet(tgt, RuneSet::Revenge) && !CantAct(&b, tgt) &&
+                RuneCounterStrike(tgt) && RuneSetChance(tgt, RuneSet::Revenge) > 0;
             Event e = MakeEvent("dmg");
             SetSide(e, "side", s);
             SetNumber(e, "idx", b.Active(s));
@@ -407,7 +410,7 @@ namespace CoAPetBattles::Engine
             SetNumber(e, "max", tgt.max);
             if (slot)
                 SetNumber(e, "slot", *slot);
-            SetFlag(e, "more", more);
+            SetFlag(e, "more", more || revengeReady);
             SetNumber(e, "counter", Matchup(pet.useFam ? *pet.useFam : pet.family, EffFam(tgt)));
             if (unshielded > dmg)
                 SetNumber(e, "absorbed", unshielded - dmg);
