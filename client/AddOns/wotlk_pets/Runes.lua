@@ -425,6 +425,7 @@ local RefreshDrops
 local ResolveDrop
 local pendingDrops = {}
 local dropUpgrades = {}
+local pendingDropSells = {}
 
 ResolveDrop = function(id)
     for index, pendingId in ipairs(pendingDrops) do
@@ -460,7 +461,9 @@ local function BuildDropCard(index)
         end
     end)
     card.sell = Button(46, "Sell", function()
-        if card.rune then StaticPopup_Show("WOTLK_RUNES_DROP_SELL", Refund(card.rune), card.rune.id) end
+        if card.rune then
+            StaticPopup_Show("WOTLK_RUNES_DROP_SELL", Refund(card.rune), nil, card.rune.id)
+        end
     end)
     card.keep = Button(14, "Keep", function()
         if card.rune then ResolveDrop(card.rune.id) end
@@ -544,7 +547,12 @@ end
 StaticPopupDialogs["WOTLK_RUNES_DROP_SELL"] = {
     text = "Sell this rune for %s Runes of Descension?",
     button1 = YES, button2 = NO, timeout = 0, whileDead = true, hideOnEscape = true,
-    OnAccept = function(_, id) SendSell({ id }); ResolveDrop(id) end,
+    OnAccept = function(self, id)
+        id = id or self.data
+        if not id then return end
+        SendSell({ id })
+        pendingDropSells[id] = true
+    end,
 }
 
 StaticPopupDialogs["WOTLK_RUNES_SELL"] = {
@@ -568,6 +576,10 @@ AcoreLib.On("pbj", "rdone2", function()
 end)
 AcoreLib.On("pbj", "rgone2", function(p)
     local id = Num(p); R.runes[id] = nil; dropUpgrades[id] = nil
+    if pendingDropSells[id] then
+        pendingDropSells[id] = nil
+        ResolveDrop(id)
+    end
     if R.sel == id then R.sel = nil end
     Redraw()
 end)
