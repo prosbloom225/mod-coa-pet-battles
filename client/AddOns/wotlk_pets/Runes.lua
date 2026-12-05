@@ -421,32 +421,118 @@ Redraw = function()
     end
 end
 
+local RefreshDrops
+local ResolveDrop
+local pendingDrops = {}
+
+ResolveDrop = function(id)
+    for index, pendingId in ipairs(pendingDrops) do
+        if pendingId == id then table.remove(pendingDrops, index); break end
+    end
+    if drop then
+        drop.pending = pendingDrops
+        if #pendingDrops == 0 then drop:Hide() else RefreshDrops() end
+    end
+end
+
+local function BuildDropCard(index)
+    local card = CreateFrame("Frame", nil, drop)
+    card:SetSize(244, 330); card:SetPoint("TOPLEFT", 18 + (index - 1) * 254, -42)
+    card:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 32, edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    card.text = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    card.text:SetPoint("TOPLEFT", 12, -14); card.text:SetWidth(218); card.text:SetJustifyH("LEFT")
+    local function Button(y, title, onClick)
+        local button = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
+        button:SetSize(210, 24); button:SetPoint("BOTTOM", 0, y); button:SetText(title)
+        button:SetScript("OnClick", onClick)
+        return button
+    end
+    card.up = Button(78, "Upgrade", function()
+        if card.rune then PowerUp(card.rune, 9); ResolveDrop(card.rune.id) end
+    end)
+    card.sell = Button(46, "Sell", function()
+        if card.rune then StaticPopup_Show("WOTLK_RUNES_DROP_SELL", Refund(card.rune), card.rune.id) end
+    end)
+    card.keep = Button(14, "Keep", function()
+        if card.rune then ResolveDrop(card.rune.id) end
+    end)
+    return card
+end
+
+RefreshDrops = function()
+    if not drop then return end
+    local count = #drop.pending
+    drop.offset = math.min(drop.offset, math.max(1, count - 2))
+    drop.page:SetText(count > 0 and ("Runes " .. drop.offset .. "-" .. math.min(count, drop.offset + 2) ..
+        " of " .. count) or "No pending runes")
+    drop.previous:SetEnabled(drop.offset > 1)
+    drop.next:SetEnabled(drop.offset + 2 < count)
+    for index = 1, 3 do
+        local card = drop.cards[index] or BuildDropCard(index)
+        drop.cards[index] = card
+        local rune = R.runes[drop.pending[drop.offset + index - 1]]
+        if rune then
+            card.rune = rune
+            card.text:SetText(table.concat(Describe(rune), "\n"))
+            card.up:SetText("To +9 (" .. UpCost(rune, 9) .. ")")
+            card.sell:SetText("Sell (" .. Refund(rune) .. ")")
+            card:Show()
+        else
+            card.rune = nil
+            card:Hide()
+        end
+    end
+    if count > 0 and not drop.hidden then drop:Show() end
+end
+
 local function ShowDrop(r)
     if not drop then
         drop = CreateFrame("Frame", "WotlkRuneDropFrame", UIParent)
-        drop:SetSize(300, 210); drop:SetPoint("TOP", 0, -140); drop:SetFrameStrata("DIALOG")
+        drop:SetSize(780, 420); drop:SetPoint("CENTER", 0, 0); drop:SetFrameStrata("DIALOG")
         drop:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
             edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 32, edgeSize = 16,
             insets = { left = 4, right = 4, top = 4, bottom = 4 } })
-        drop.head = drop:CreateFontString(nil, "OVERLAY", "GameFontNormal"); drop.head:SetPoint("TOP", 0, -12)
-        drop.head:SetText("New rune!")
-        drop.text = drop:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        drop.text:SetPoint("TOPLEFT", 14, -32)
-        drop.text:SetWidth(272); drop.text:SetJustifyH("LEFT")
-        local function Button(x, onClick)
-            local b = CreateFrame("Button", nil, drop, "UIPanelButtonTemplate"); b:SetSize(88, 22)
-            b:SetPoint("BOTTOMLEFT", x, 12); b:SetScript("OnClick", onClick); return b
-        end
-        drop.up = Button(12, function() if drop.rune then PowerUp(drop.rune, 9) end; drop:Hide() end)
-        drop.sell = Button(106, function() if drop.rune then SendSell({ drop.rune.id }) end; drop:Hide() end)
-        drop.keep = Button(200, function() drop:Hide() end); drop.keep:SetText("Keep")
+        drop.head = drop:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        drop.head:SetPoint("TOP", 0, -12); drop.head:SetText("Choose how to use each rune")
+        drop.cards = {}; drop.pending = pendingDrops; drop.offset = 1
+        drop.previous = CreateFrame("Button", nil, drop, "UIPanelButtonTemplate")
+        drop.previous:SetSize(90, 22); drop.previous:SetPoint("BOTTOMLEFT", 16, 12)
+        drop.previous:SetText("Previous")
+        drop.previous:SetScript("OnClick", function() drop.offset = math.max(1, drop.offset - 1); RefreshDrops() end)
+        drop.next = CreateFrame("Button", nil, drop, "UIPanelButtonTemplate")
+        drop.next:SetSize(90, 22); drop.next:SetPoint("BOTTOMRIGHT", -16, 12)
+        drop.next:SetText("Next")
+        drop.next:SetScript("OnClick", function()
+            drop.offset = math.min(math.max(1, #drop.pending - 2), drop.offset + 1); RefreshDrops()
+        end)
+        drop.page = drop:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        drop.page:SetPoint("BOTTOM", 0, 17)
+        drop.close = CreateFrame("Button", nil, drop, "UIPanelButtonTemplate")
+        drop.close:SetSize(100, 22); drop.close:SetPoint("BOTTOM", 0, 12); drop.close:SetText("Close")
+        drop.close:SetScript("OnClick", function() drop:Hide() end)
+        drop:SetScript("OnHide", function() drop.hidden = true end)
     end
-    drop.rune = r
-    drop.text:SetText(table.concat(Describe(r), "\n"))
-    drop.up:SetText("To +9 (" .. UpCost(r, 9) .. ")")
-    drop.sell:SetText("Sell (" .. Refund(r) .. ")")
-    drop:Show()
+    for _, pendingId in ipairs(pendingDrops) do
+        if pendingId == r.id then
+            if drop then RefreshDrops() end
+            return
+        end
+    end
+    pendingDrops[#pendingDrops + 1] = r.id
+    if not drop then return end
+    drop.pending = pendingDrops
+    drop.hidden = false
+    drop.offset = math.max(1, #pendingDrops - 2)
+    RefreshDrops()
 end
+
+StaticPopupDialogs["WOTLK_RUNES_DROP_SELL"] = {
+    text = "Sell this rune for %s Runes of Descension?",
+    button1 = YES, button2 = NO, timeout = 0, whileDead = true, hideOnEscape = true,
+    OnAccept = function(_, id) SendSell({ id }); ResolveDrop(id) end,
+}
 
 StaticPopupDialogs["WOTLK_RUNES_SELL"] = {
     text = "Sell %s for %s Runes of Descension?",
@@ -460,7 +546,10 @@ AcoreLib.On("pbj", "rune2", function(p)
     R.runes[r.id] = r
     if not R.syncing then Redraw() end
 end)
-AcoreLib.On("pbj", "rdone2", function() R.synced = true; R.syncing = false; Redraw() end)
+AcoreLib.On("pbj", "rdone2", function()
+    R.synced = true; R.syncing = false; Redraw()
+    if drop and #pendingDrops > 0 then drop.hidden = false; RefreshDrops(); drop:Show() end
+end)
 AcoreLib.On("pbj", "rgone2", function(p)
     local id = Num(p); R.runes[id] = nil
     if R.sel == id then R.sel = nil end

@@ -480,30 +480,45 @@ namespace CoAPetBattles::Battle
             return bonuses;
         }
 
-        void RuneVictory(uint64_t character, uint8_t highestEnemyLevel, bool boss) override
+        void RuneVictory(uint64_t character, std::vector<uint8_t> const& defeatedEnemyLevels, bool boss) override
         {
             Player* player = Find(character);
             Store::RuneCollection* runes = sPetRunes->For(player);
             Engine::RuneData const& data = sPetBattleData->Data().runes;
-            if (!player || !runes || data.Empty())
+            if (!player || !runes || data.Empty() || defeatedEnemyLevels.empty())
                 return;
             Engine::RuneSettings const& settings = sPetBattleData->Runes();
             static Engine::SeededRng rng(std::random_device {}());
-            Engine::Rune const rolled = Engine::RollRune(data, settings, highestEnemyLevel, boss, rng);
             uint32_t refund = 0;
-            if (rolled.grade)
+            std::vector<std::pair<std::string, uint8_t>> titles;
+            uint8_t highestEnemyLevel = 0;
+            for (uint8_t enemyLevel : defeatedEnemyLevels)
             {
+                highestEnemyLevel = std::max(highestEnemyLevel, enemyLevel);
+                Engine::Rune const rolled = Engine::RollRune(data, settings, enemyLevel, boss, rng);
+                if (!rolled.grade)
+                    continue;
+                std::string const title = Engine::RuneTitle(data, rolled);
                 Store::RuneAdd const added = runes->Add(rolled, settings);
-                sPetRunes->Flush(*runes);
                 if (Engine::Rune const* stored = runes->Find(added.id))
                     Send(character, "pbj", "rdrop2", Protocol::RuneMessage(data, *stored));
-                refund = added.refund;
-                std::string const title = Engine::RuneTitle(data, rolled);
-                ChatHandler(player->GetSession()).SendSysMessage(added.id ?
-                    "Your pets found a " + std::to_string(rolled.grade) + "-star " + title + "." :
-                    "Your rune storage is full: " + title + " was sold for " + std::to_string(refund) +
-                    " Runes of Descension.");
+                refund += added.refund;
+                if (added.id)
+                    titles.emplace_back(title, rolled.grade);
+                else
+                    ChatHandler(player->GetSession()).SendSysMessage("Your rune storage is full: " + title +
+                        " was sold for " + std::to_string(refund) + " Runes of Descension.");
             }
+            sPetRunes->Flush(*runes);
+            if (!titles.empty())
+                ChatHandler(player->GetSession()).SendSysMessage("Your pets found " + std::to_string(titles.size()) +
+                    (titles.size() == 1 ? " rune: " : " runes: ") + [&titles]
+                    {
+                        std::string message;
+                        for (auto const& [title, grade] : titles)
+                            message += (message.empty() ? "" : ", ") + std::to_string(grade) + "-star " + title;
+                        return message + ".";
+                    }());
             GiveRod(player, settings.rodItem, RodForWin(settings, highestEnemyLevel, boss) + refund);
             Send(character, "pbj", "rod2", std::to_string(player->GetItemCount(settings.rodItem)));
         }

@@ -102,12 +102,12 @@ namespace
             victories.emplace_back(character, bossEntry);
         }
         void WildVictory(uint64_t character) override { wildVictories.push_back(character); }
-        void RuneVictory(uint64_t character, uint8_t highestEnemyLevel, bool boss) override
+        void RuneVictory(uint64_t character, std::vector<uint8_t> const& enemyLevels, bool boss) override
         {
-            runeVictories.emplace_back(character, highestEnemyLevel, boss);
+            runeVictories.emplace_back(character, enemyLevels, boss);
         }
 
-        std::vector<std::tuple<uint64_t, uint8_t, bool>> runeVictories;
+        std::vector<std::tuple<uint64_t, std::vector<uint8_t>, bool>> runeVictories;
         void Log(uint64_t, CombatLogEntry const& entry) override { logged.push_back(entry); }
 
         std::vector<CombatLogEntry> logged;
@@ -591,13 +591,13 @@ TEST(CoAPetBattlesBoss, OnlyOnePetCanBeCapturedPerBattle)
     EXPECT_FALSE(CanCapture(battle, true));
 }
 
-TEST(CoAPetBattlesBoss, RuneVictoryCalledOnceOnWildWin)
+TEST(CoAPetBattlesBoss, RuneVictoryReportsEachDefeatedWildPet)
 {
     BossArena arena;
-    arena.WinAgainst({ arena.Wild(8) });
+    arena.WinAgainst({ arena.Wild(8), arena.Wild(12), arena.Wild(16) });
     ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
     ASSERT_EQ(arena.world.runeVictories.size(), 1u);
-    EXPECT_EQ(arena.world.runeVictories.front(), std::make_tuple(uint64_t(7), uint8_t(8), false));
+    EXPECT_EQ(arena.world.runeVictories.front(), std::make_tuple(uint64_t(7), std::vector<uint8_t> { 8, 12, 16 }, false));
 }
 
 TEST(CoAPetBattlesBoss, RuneVictoryReportsHighestBossLevel)
@@ -606,7 +606,7 @@ TEST(CoAPetBattlesBoss, RuneVictoryReportsHighestBossLevel)
     arena.WinAgainst({ arena.Feeble(10), arena.Feeble(12) });
     ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
     ASSERT_EQ(arena.world.runeVictories.size(), 1u);
-    EXPECT_EQ(arena.world.runeVictories.front(), std::make_tuple(uint64_t(7), uint8_t(12), true));
+    EXPECT_EQ(arena.world.runeVictories.front(), std::make_tuple(uint64_t(7), std::vector<uint8_t> { 10, 12 }, true));
 }
 
 TEST(CoAPetBattlesBoss, NoRuneVictoryOnForfeit)
