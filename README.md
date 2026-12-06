@@ -34,6 +34,10 @@ with each pet's own numbers, round resolution with all 42 retail effect handlers
 passives, forced swaps, the trap and the enemy AI. It uses only the standard library and the loaded data, and draws
 every random number through one interface in upstream's order.
 
+One rule differs from upstream by decision (2026-12-06): a Humanoid recovers 4% of its maximum health once per round
+in which it dealt damage, as retail's Humanoid passive says ("if they dealt damage this round"); upstream heals after
+every damaging hit. The replay fixtures below run with upstream's rule (`Fixtures::UpstreamSettings`).
+
 It is proven against upstream by replay. `tools/pet_data/trace_upstream.py` ran 113 seeded battles (1v1 and 3v3,
 levels 1–25, 1,317 rounds) through upstream's own Lua and recorded every roll, command, event and pet state in
 `tests/fixtures/`. The unit tests replay each battle through the C++ engine and require identical events, statuses,

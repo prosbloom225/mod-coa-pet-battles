@@ -75,6 +75,7 @@ namespace CoAPetBattles::Fixtures
         Settings settings;
         settings.backlineDamage = false;
         settings.retailAbilityNames = false;
+        settings.humanoidRecoveryPerRound = false;
         return settings;
     }
 }
