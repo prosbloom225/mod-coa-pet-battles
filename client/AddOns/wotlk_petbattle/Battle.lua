@@ -577,6 +577,7 @@ Setup()
 local protocol = CreateFrame("Frame")
 protocol:RegisterEvent("PLAYER_ENTERING_WORLD")
 protocol:SetScript("OnEvent", function() AcoreLib.Send("pbj", "hello2", "") end)
+AcoreLib.On("pbj", "spellcheck", function(p) AcoreLib.Send("pbj", "spells2", GetSpellInfo(tonumber(p) or 0) or "") end)
 
 SLASH_PBTEST1 = "/pbtest"
 SlashCmdList["PBTEST"] = function(arg)

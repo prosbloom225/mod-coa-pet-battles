@@ -327,15 +327,15 @@ namespace CoAPetBattles::Battle
                 case CueKind::Cast:
                 {
                     Creature* target = other ? StandIn(other) : nullptr;
-                    Present::SendVisualCast(creature, target ? target : creature, cue.value);
+                    Present::SendVisualCast(creature, target ? target : creature, cue.value, cue.art);
                     break;
                 }
                 case CueKind::Effect:
-                    Present::SendVisualCast(creature, creature, cue.value);
+                    Present::SendVisualCast(creature, creature, cue.value, cue.art);
                     break;
                 case CueKind::Aura:
                 case CueKind::Unaura:
-                    Present::SendVisualAura(creature, cue.value, cue.kind == CueKind::Aura);
+                    Present::SendVisualAura(creature, cue.value, cue.kind == CueKind::Aura, cue.art);
                     break;
                 case CueKind::Emote:
                     creature->HandleEmoteCommand(cue.value);
@@ -450,6 +450,17 @@ namespace CoAPetBattles::Battle
             });
         }
         void Suppress(uint64_t character, bool on) override { sPetBattles->Followers().Suppress(character, on); }
+
+        void PetSpellPatch(uint64_t character, Protocol::PatchState state) override
+        {
+            Player* player = Find(character);
+            if (!player)
+                return;
+            sAddonChannel->SetPetSpells(player, state == Protocol::PatchState::Patched);
+            if (state == Protocol::PatchState::Stale)
+                ChatHandler(player->GetSession()).SendSysMessage("Your pet spell patch is out of date, so pet "
+                    "abilities keep their stand-in names. Install the current patch-ZZZZ.MPQ to see them by name.");
+        }
 
         void Log(uint64_t character, CombatLogEntry const& entry) override
         {
@@ -1000,7 +1011,7 @@ namespace CoAPetBattles::Battle
         }
 
         void Strike(uint64_t character, uint64_t handle, uint64_t target, uint32_t amount, bool crit,
-            uint32_t visualSpell, uint32_t damageSpell, bool ranged, bool closeIn) override
+            uint32_t visualSpell, uint32_t damageSpell, uint32_t identitySpell, bool ranged, bool closeIn) override
         {
             Player* owner = Find(character);
             Creature* pet = _followers.Pet(handle);
@@ -1015,20 +1026,22 @@ namespace CoAPetBattles::Battle
             SpellNonMeleeDamage damage(owner, victim, spell, spell->GetSchoolMask());
             owner->CalculateSpellDamageTaken(&damage, int32(amount), spell, BASE_ATTACK, false);
             owner->DealSpellDamage(&damage, false);
-            Present::SendVisualCast(pet, victim, visualSpell);
+            Present::SendVisualCast(pet, victim, visualSpell, ArtCopy(visualSpell));
             Present::SendCombatLog(owner, pet, victim, { LogKind::Damage, 0, 0, visualSpell, damage.damage,
-                damage.overkill, crit, false, spell->GetSchoolMask() });
+                damage.overkill, crit, false, spell->GetSchoolMask(), identitySpell });
         }
 
-        void Heal(uint64_t character, uint64_t handle, uint32_t amount, uint32_t visualSpell) override
+        void Heal(uint64_t character, uint64_t handle, uint32_t amount, uint32_t visualSpell,
+            uint32_t identitySpell) override
         {
             Player* owner = Find(character);
             Creature* pet = _followers.Pet(handle);
             if (!owner || !pet || !owner->IsAlive())
                 return;
             Unit::DealHeal(owner, owner, amount);
-            Present::SendVisualCast(pet, owner, visualSpell);
-            Present::SendCombatLog(owner, pet, owner, { LogKind::Heal, 0, 0, visualSpell, amount, 0, false, false });
+            Present::SendVisualCast(pet, owner, visualSpell, ArtCopy(visualSpell));
+            Present::SendCombatLog(owner, pet, owner, { LogKind::Heal, 0, 0, visualSpell, amount, 0, false, false, 0,
+                identitySpell });
         }
 
         void Follow(uint64_t character, uint64_t handle) override
@@ -1040,6 +1053,12 @@ namespace CoAPetBattles::Battle
         }
 
     private:
+        static uint32_t ArtCopy(uint32_t visual)
+        {
+            std::shared_ptr<Engine::Catalog const> catalog = sPetBattleData->Catalog();
+            return catalog ? catalog->ArtCopy(visual) : 0;
+        }
+
         static bool FightsOwnerSide(Player* player, Unit* target)
         {
             if (target->IsInCombatWith(player))

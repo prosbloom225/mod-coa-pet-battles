@@ -156,6 +156,7 @@ namespace CoAPetBattles::Ally
                 action.slot = cast->slot;
                 action.visualSpell = cast->visualSpell;
                 action.damageSpell = cast->damageSpell;
+                action.identitySpell = cast->identitySpell;
                 action.ranged = cast->ranged;
                 action.accuracy = cast->accuracy;
                 if (turn < cast->cast.size())
@@ -177,6 +178,7 @@ namespace CoAPetBattles::Ally
                 {
                     action.visualSpell = owner->visualSpell;
                     action.damageSpell = owner->damageSpell;
+                    action.identitySpell = owner->identitySpell;
                     action.ranged = owner->ranged;
                 }
             }

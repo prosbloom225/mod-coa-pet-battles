@@ -19,6 +19,24 @@ namespace
         return std::make_shared<Engine::Catalog const>(LifecycleData(), Settings());
     }
 
+    constexpr char const* TestMarker = "Pet Spells 0123456789abcdef";
+
+    DataSet const& PatchedData()
+    {
+        static DataSet const data = []
+        {
+            DataSet patched = LifecycleData();
+            Fixtures::AddPetSpells(patched, TestMarker);
+            return patched;
+        }();
+        return data;
+    }
+
+    std::shared_ptr<Engine::Catalog const> PatchedCatalog()
+    {
+        return std::make_shared<Engine::Catalog const>(PatchedData(), Settings());
+    }
+
     class LiveWorld : public CoAPetBattles::Battle::World
     {
     public:
@@ -77,6 +95,7 @@ namespace
         void SyncCompanions(uint64_t) override { }
         void Show(uint64_t handle, uint64_t, Cue const& cue) override
         {
+            cues.push_back(cue);
             cueCharacters.push_back(cue.character);
             shownTo.push_back(handle);
             if (!live.count(handle))
@@ -101,7 +120,13 @@ namespace
             return std::vector<Engine::PetRuneBonus>(petIds.size(), bonus);
         }
 
+        void Log(uint64_t, CombatLogEntry const& entry) override { logs.push_back(entry); }
+        void PetSpellPatch(uint64_t, Protocol::PatchState state) override { patches.push_back(state); }
+
         std::vector<std::string> refused;
+        std::vector<Cue> cues;
+        std::vector<CombatLogEntry> logs;
+        std::vector<Protocol::PatchState> patches;
         double runePowerPct = 0;
 
         std::vector<std::string> SentWithPrefix(std::string const& prefix) const
@@ -483,4 +508,94 @@ TEST(CoAPetBattlesLifecycle, LogoutClearsAutoplay)
     ASSERT_TRUE(arena.battles.Autoplays(7));
     arena.battles.Logout(7);
     EXPECT_FALSE(arena.battles.Autoplays(7));
+}
+
+namespace
+{
+    void FightARound(Arena& arena)
+    {
+        arena.Start();
+        arena.RunFor(3000);
+        arena.battles.Message(7, "pbt", "cmd", "A1");
+        arena.RunFor(15000);
+    }
+}
+
+TEST(CoAPetBattlesPetSpells, UnpatchedRecipientGetsTodaysPackets)
+{
+    Arena arena;
+    FightARound(arena);
+    ASSERT_FALSE(arena.world.cues.empty());
+    ASSERT_FALSE(arena.world.logs.empty());
+    for (Cue const& cue : arena.world.cues)
+        EXPECT_EQ(cue.art, 0u);
+    for (CombatLogEntry const& entry : arena.world.logs)
+        EXPECT_EQ(entry.identity, 0u);
+    arena.battles.Message(7, "pbj", "hello2", "");
+    EXPECT_FALSE(arena.world.SentStartingWith("pbj|spellcheck|"));
+}
+
+TEST(CoAPetBattlesPetSpells, PatchedRecipientGetsIdentityAndArtCopy)
+{
+    std::shared_ptr<Engine::Catalog const> catalog = PatchedCatalog();
+    ASSERT_TRUE(catalog->PetSpellsReady()) << catalog->PetSpellProblem();
+    Arena arena(catalog);
+    FightARound(arena);
+
+    size_t casts = 0;
+    for (Cue const& cue : arena.world.cues)
+        if ((cue.kind == CueKind::Cast || cue.kind == CueKind::Effect || cue.kind == CueKind::Aura) && cue.value)
+        {
+            EXPECT_EQ(cue.art, catalog->ArtCopy(cue.value)) << cue.value;
+            EXPECT_NE(cue.art, 0u) << cue.value;
+            ++casts;
+        }
+    EXPECT_GT(casts, 0u);
+
+    size_t named = 0;
+    for (CombatLogEntry const& entry : arena.world.logs)
+        if (entry.kind != LogKind::Kill)
+        {
+            EXPECT_NE(entry.identity, 0u) << int(entry.kind) << " " << entry.spell;
+            EXPECT_NE(entry.identity, entry.spell);
+            ++named;
+        }
+    EXPECT_GT(named, 0u);
+}
+
+TEST(CoAPetBattlesPetSpells, Hello2AsksForTheMarker)
+{
+    std::shared_ptr<Engine::Catalog const> catalog = PatchedCatalog();
+    Arena arena(catalog);
+    arena.battles.Message(7, "pbj", "hello2", "");
+    EXPECT_TRUE(arena.world.Sent("pbj|spellcheck|" + std::to_string(catalog->Marker())));
+}
+
+TEST(CoAPetBattlesPetSpells, StaleMarkerIsUnpatchedAndWarned)
+{
+    Arena arena(PatchedCatalog());
+    arena.battles.Message(7, "pbj", "spells2", TestMarker);
+    arena.battles.Message(7, "pbj", "spells2", "Pet Spells fedcba9876543210");
+    arena.battles.Message(7, "pbj", "spells2", "");
+    EXPECT_EQ(arena.world.patches, (std::vector<Protocol::PatchState> { Protocol::PatchState::Patched,
+        Protocol::PatchState::Stale, Protocol::PatchState::Unpatched }));
+}
+
+TEST(CoAPetBattlesPetSpells, RecipientChoosesItsSpell)
+{
+    using Protocol::PatchState;
+    EXPECT_EQ(Protocol::ClassifyPatch("", TestMarker), PatchState::Unpatched);
+    EXPECT_EQ(Protocol::ClassifyPatch(TestMarker, TestMarker), PatchState::Patched);
+    EXPECT_EQ(Protocol::ClassifyPatch("Rip", TestMarker), PatchState::Stale);
+    EXPECT_EQ(Protocol::ClassifyPatch(TestMarker, ""), PatchState::Stale);
+    EXPECT_EQ(Protocol::SpellForRecipient(false, 47471, 15000839), 47471u);
+    EXPECT_EQ(Protocol::SpellForRecipient(true, 47471, 15000839), 15000839u);
+    EXPECT_EQ(Protocol::SpellForRecipient(true, 47471, 0), 47471u);
+
+    Protocol::AddonPeers peers;
+    peers.SetPetSpells(7, true);
+    EXPECT_TRUE(peers.PetSpells(7));
+    EXPECT_FALSE(peers.PetSpells(8));
+    peers.Forget(7);
+    EXPECT_FALSE(peers.PetSpells(7));
 }

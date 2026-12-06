@@ -37,6 +37,8 @@ namespace CoAPetBattles::Engine
                 if (!row.retailName.empty())
                     row.name = row.retailName;
         ResolvePetSpells(data.petSpells);
+        if (PetSpellsReady())
+            _markerName = data.petSpellMarker;
 
         std::map<std::pair<uint32_t, uint8_t>, size_t> turnIndex;
         std::vector<AbilityTurn> turns = data.turns;
@@ -168,6 +170,8 @@ namespace CoAPetBattles::Engine
         {
             _artCopies = std::move(artCopies);
             _passives = std::move(passives);
+            for (Presentation const& row : _presentations)
+                _identities[row.name] = row.identitySpell;
             _marker = marker;
             return;
         }
@@ -190,6 +194,12 @@ namespace CoAPetBattles::Engine
     {
         auto const found = _artCopies.find(visual);
         return found == _artCopies.end() ? 0 : found->second;
+    }
+
+    uint32_t Catalog::Identity(std::string_view name) const
+    {
+        auto const found = _identities.find(name);
+        return found == _identities.end() ? 0 : found->second;
     }
 
     uint32_t Catalog::Passive(std::string_view name) const

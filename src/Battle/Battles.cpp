@@ -119,6 +119,8 @@ constexpr uint64_t AutoplayDelayMs = 1000;
             cue.side = side;
             cue.target = target;
             cue.value = value;
+            if (kind == CueKind::Cast || kind == CueKind::Effect || kind == CueKind::Aura)
+                cue.art = _catalog.ArtCopy(value);
             cue.ranged = ranged;
             cue.heal = heal;
             cue.character = _character;
@@ -232,6 +234,12 @@ constexpr uint64_t AutoplayDelayMs = 1000;
             return hp <= 0 && dmg > before ? static_cast<uint32_t>(dmg - before) : 0;
         }
 
+        uint32_t LoggedIdentity(Engine::Event const& e) const
+        {
+            auto const name = e.log.find("name");
+            return name == e.log.end() ? 0 : _catalog.Identity(std::get<std::string>(name->second));
+        }
+
         void LogEvent(Engine::Event const& e)
         {
             std::string const& kind = e.kind;
@@ -239,12 +247,14 @@ constexpr uint64_t AutoplayDelayMs = 1000;
             {
                 _logSpell = e.Has("vis") ? std::optional<uint32_t>(static_cast<uint32_t>(e.Number("vis")))
                     : std::nullopt;
+                _logIdentity = _catalog.Identity(e.Text("name"));
                 _logActor = SlotOf(e, "side", "idx");
                 return;
             }
             if (kind == "turn")
             {
                 _logSpell.reset();
+                _logIdentity = 0;
                 _logActor.reset();
                 return;
             }
@@ -256,11 +266,15 @@ constexpr uint64_t AutoplayDelayMs = 1000;
                 CombatLogEntry entry;
                 entry.kind = LogKind::Damage;
                 entry.spell = _logSpell.value_or(0);
+                entry.identity = _logIdentity;
                 if (e.Flag("auraHit"))
                 {
                     auto const vis = e.log.find("vis");
                     entry.spell = vis == e.log.end() ? 0 : static_cast<uint32_t>(std::get<double>(vis->second));
+                    entry.identity = LoggedIdentity(e);
                 }
+                if (e.Flag("runeCounter"))
+                    entry.identity = _catalog.Passive("Revenge");
                 entry.amount = static_cast<uint32_t>(e.Number("dmg"));
                 entry.overkill = Overkill(target, e.Number("dmg"), e.Number("hp"));
                 entry.crit = e.Flag("crit");
@@ -271,9 +285,11 @@ constexpr uint64_t AutoplayDelayMs = 1000;
             {
                 _logSpell.reset();
                 _logActor.reset();
+                _logIdentity = 0;
                 Slot const target = SlotOf(e, "side", "idx");
                 CombatLogEntry entry;
                 entry.kind = LogKind::Periodic;
+                entry.identity = LoggedIdentity(e);
                 entry.amount = static_cast<uint32_t>(e.Number("dmg"));
                 entry.overkill = Overkill(target, e.Number("dmg"), e.Number("hp"));
                 auto const vis = e.log.find("vis");
@@ -295,6 +311,9 @@ constexpr uint64_t AutoplayDelayMs = 1000;
                 CombatLogEntry entry;
                 entry.kind = LogKind::Heal;
                 entry.spell = _logSpell.value_or(0);
+                entry.identity = _logIdentity;
+                if (auto const passive = e.log.find("passive"); passive != e.log.end())
+                    entry.identity = _catalog.Passive(std::get<std::string>(passive->second));
                 entry.amount = static_cast<uint32_t>(e.Number("amt"));
                 if (_logActor)
                     LogTo(entry, *_logActor, target);
@@ -305,6 +324,7 @@ constexpr uint64_t AutoplayDelayMs = 1000;
                 CombatLogEntry entry;
                 entry.kind = LogKind::Miss;
                 entry.spell = _logSpell.value_or(0);
+                entry.identity = _logIdentity;
                 entry.dodge = !e.Has("text");
                 LogTo(entry, *_logActor, SlotOf(e, "side", "idx"));
                 return;
@@ -1077,6 +1097,7 @@ constexpr uint64_t AutoplayDelayMs = 1000;
         std::array<int32_t, 2> _shownIdx { 0, 0 };
         std::array<uint64_t, 2> _spawnOrder { 0, 0 };
         std::optional<uint32_t> _logSpell;
+        uint32_t _logIdentity = 0;
         std::optional<std::pair<size_t, int32_t>> _logActor;
         std::map<std::pair<size_t, int32_t>, std::pair<size_t, int32_t>> _lastHitBy;
         std::map<std::pair<size_t, int32_t>, double> _hpSeen;
@@ -1482,7 +1503,17 @@ constexpr uint64_t AutoplayDelayMs = 1000;
         if (ownedIds)
             _ownedIdClients.insert(character);
         if (action == "hello2")
+        {
+            if (_catalog->PetSpellsReady())
+                _world.Send(character, "pbj", "spellcheck", std::to_string(_catalog->Marker()));
             return;
+        }
+        if (action == "spells2")
+        {
+            if (_catalog->PetSpellsReady())
+                _world.PetSpellPatch(character, Protocol::ClassifyPatch(payload, _catalog->MarkerName()));
+            return;
+        }
         if (Protocol::IsRuneAction(action))
         {
             RuneMessage(character, *journal, action, payload);

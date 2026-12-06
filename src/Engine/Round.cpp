@@ -309,8 +309,9 @@ namespace CoAPetBattles::Engine
         {
             if (dmg <= 0)
                 return;
-            if (HasRuneSet(pet, RuneSet::Vampire) && pet.hp > 0)
-                DoHeal(b, ev, s, b.Active(s), std::floor(dmg * RuneSetValue(pet, RuneSet::Vampire) / 100));
+            if (HasRuneSet(pet, RuneSet::Vampire) && pet.hp > 0 &&
+                DoHeal(b, ev, s, b.Active(s), std::floor(dmg * RuneSetValue(pet, RuneSet::Vampire) / 100)) > 0)
+                ev.back().log["passive"] = std::string("Vampire");
             if (tgt.hp <= 0)
                 return;
             if (HasRuneSet(pet, RuneSet::Destroy))
@@ -429,8 +430,9 @@ namespace CoAPetBattles::Engine
             ev.push_back(e);
             if (!b.runeCounter)
                 RuneHitProcs(b, ev, s, pet, o, oi, tgt, dmg);
-            if (pet.family == "Humanoid" && PassiveActive(pet) && dmg > 0 && pet.hp > 0 && Recovers(b, pet))
-                DoHeal(b, ev, s, b.Active(s), std::floor(pet.max * 0.04), true);
+            if (pet.family == "Humanoid" && PassiveActive(pet) && dmg > 0 && pet.hp > 0 && Recovers(b, pet) &&
+                DoHeal(b, ev, s, b.Active(s), std::floor(pet.max * 0.04), true) > 0)
+                ev.back().log["passive"] = std::string("Recovery");
             {
                 auto table = tgt.auras.Share();
                 for (size_t i = 0; i < table->size(); ++i)
@@ -1520,6 +1522,7 @@ namespace CoAPetBattles::Engine
             Context X { b, ev, s, idx, o, pet, tgt, ab, turn, turnNo, slot, actedFirst, actedSecond, missStun, hits,
                 tgt.hp };
             b.actingVis = ab.vis;
+            b.actingName = ab.name;
             RunEffects(X, turn.fx);
             for (Turn const& pt : ab.procs)
                 for (Fx const& f : pt.fx)
@@ -1539,6 +1542,7 @@ namespace CoAPetBattles::Engine
                     if (pt.event == 2)
                         RunEffects(X, pt.fx);
             b.actingVis.reset();
+            b.actingName.reset();
             if (!X.weatherSeen)
                 for (Fx const& f : turn.fx)
                     if (f.prop == 80)
@@ -1565,6 +1569,7 @@ namespace CoAPetBattles::Engine
             double stacks = 0;
             double heal = 0;
             std::optional<double> tickVis;
+            std::optional<std::string> tickName;
             Pet const* tickSrc = nullptr;
             auto table = p.auras.Share();
             for (size_t ai = 0; ai < table->size(); ++ai)
@@ -1607,6 +1612,8 @@ namespace CoAPetBattles::Engine
                             SetFlag(ev[k], "auraHit", true);
                             if (a.vis)
                                 ev[k].log["vis"] = *a.vis;
+                            if (a.name)
+                                ev[k].log["name"] = *a.name;
                         }
                     }
                     else if (f.prop == 32)
@@ -1714,6 +1721,7 @@ namespace CoAPetBattles::Engine
                 if (auraDmg > 0 && !tickVis && a.vis)
                 {
                     tickVis = a.vis;
+                    tickName = a.name;
                     tickSrc = a.src;
                 }
                 if (leechPct && auraDmg > 0 && a.src && a.src != &p)
@@ -1743,6 +1751,8 @@ namespace CoAPetBattles::Engine
                 if (tickVis)
                 {
                     e.log["vis"] = *tickVis;
+                    if (tickName)
+                        e.log["name"] = *tickName;
                     for (Side sd : { Side::P, Side::E })
                     {
                         std::vector<Pet> const& team = b.Team(sd);

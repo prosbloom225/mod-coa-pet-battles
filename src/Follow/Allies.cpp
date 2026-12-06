@@ -88,7 +88,7 @@ namespace CoAPetBattles::Ally
             uint32_t const amount = uint32_t(std::lround(action.healPoints * HealPerPoint(_settings, itemLevel) *
                 factor * mods.powerRatio * mods.healthRatio));
             if (amount)
-                _world.Heal(character, handle, amount, action.visualSpell);
+                _world.Heal(character, handle, amount, action.visualSpell, action.identitySpell);
         }
 
         if (action.damagePoints <= 0 || entry.pointsPerRound <= 0)
@@ -107,7 +107,7 @@ namespace CoAPetBattles::Ally
             critMultiplier));
         if (amount)
             _world.Strike(character, handle, *target, amount, crit, action.visualSpell, action.damageSpell,
-                action.ranged, entry.closeIn);
+                action.identitySpell, action.ranged, entry.closeIn);
     }
 
     void Registry::Tick()

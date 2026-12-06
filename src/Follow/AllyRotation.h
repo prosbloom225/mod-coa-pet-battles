@@ -46,6 +46,7 @@ namespace CoAPetBattles::Ally
         bool newCast = false;
         uint32_t visualSpell = 0;
         uint32_t damageSpell = 0;
+        uint32_t identitySpell = 0;
         bool ranged = false;
         uint32_t accuracy = 100;
         DamageMods selfMods;

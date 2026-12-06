@@ -54,6 +54,18 @@ namespace CoAPetBattles::Protocol
         return chunks;
     }
 
+    PatchState ClassifyPatch(std::string_view reported, std::string_view expected)
+    {
+        if (reported.empty())
+            return PatchState::Unpatched;
+        return !expected.empty() && reported == expected ? PatchState::Patched : PatchState::Stale;
+    }
+
+    uint32_t SpellForRecipient(bool patched, uint32_t borrowed, uint32_t generated)
+    {
+        return patched && generated ? generated : borrowed;
+    }
+
     void AddonPeers::Hello(uint64_t character, std::string_view payload)
     {
         std::set<std::string, std::less<>> names;
@@ -75,6 +87,15 @@ namespace CoAPetBattles::Protocol
     void AddonPeers::Forget(uint64_t character)
     {
         _addons.erase(character);
+        _petSpells.erase(character);
+    }
+
+    void AddonPeers::SetPetSpells(uint64_t character, bool patched)
+    {
+        if (patched)
+            _petSpells.insert(character);
+        else
+            _petSpells.erase(character);
     }
 
     bool AddonPeers::Has(uint64_t character, std::string_view addon) const

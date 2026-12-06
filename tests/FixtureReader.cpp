@@ -1,6 +1,7 @@
 #include "FixtureReader.h"
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <stdexcept>
 
 namespace CoAPetBattles::Fixtures
@@ -139,6 +140,29 @@ namespace CoAPetBattles::Fixtures
         for (std::string const& line : ReadLines("pet_data.txt"))
             AddRow(data, SplitLine(line));
         return data;
+    }
+
+    void AddPetSpells(DataSet& data, std::string const& marker)
+    {
+        std::set<std::string> names;
+        std::set<uint32_t> visuals(VisualCues.begin(), VisualCues.end());
+        for (Presentation const& row : data.presentations)
+        {
+            names.insert(row.retailName.empty() ? row.name : row.retailName);
+            for (uint32_t visual : { row.visualSpell, row.preSpell })
+                if (visual)
+                    visuals.insert(visual);
+        }
+        uint32_t next = 15000000;
+        data.petSpells.clear();
+        for (std::string const& name : names)
+            data.petSpells.push_back({ next++, "identity", name });
+        for (char const* name : PassiveSpellNames)
+            data.petSpells.push_back({ next++, "passive", name });
+        for (uint32_t visual : visuals)
+            data.petSpells.push_back({ next++, "art", std::to_string(visual) });
+        data.petSpells.push_back({ next, "marker", "" });
+        data.petSpellMarker = marker;
     }
 
     void AddFixture(DataSet& data, std::string const& name)

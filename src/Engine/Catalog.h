@@ -85,6 +85,8 @@ namespace CoAPetBattles::Engine
         uint32_t ArtCopy(uint32_t visual) const;
         uint32_t Passive(std::string_view name) const;
         uint32_t Marker() const { return _marker; }
+        std::string const& MarkerName() const { return _markerName; }
+        uint32_t Identity(std::string_view name) const;
 
     private:
         Settings _settings;
@@ -99,6 +101,8 @@ namespace CoAPetBattles::Engine
         std::map<uint32_t, uint32_t> _artCopies;
         std::map<std::string, uint32_t, std::less<>> _passives;
         uint32_t _marker = 0;
+        std::string _markerName;
+        std::map<std::string, uint32_t, std::less<>> _identities;
         std::string _petSpellProblem;
 
         void ResolvePetSpells(std::vector<PetSpell> const& spells);

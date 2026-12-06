@@ -6,6 +6,7 @@
 #include "Engine/Battle.h"
 #include "Engine/Catalog.h"
 #include "PetScale.h"
+#include "Protocol/AddonMessage.h"
 #include "Protocol/JournalMessages.h"
 #include "Scheduler.h"
 #include "Store/Journal.h"
@@ -35,6 +36,7 @@ namespace CoAPetBattles::Battle
         Side side = Side::P;
         Side target = Side::P;
         uint32_t value = 0;
+        uint32_t art = 0;
         bool ranged = false;
         bool heal = false;
         uint64_t character = 0;
@@ -53,6 +55,7 @@ namespace CoAPetBattles::Battle
         bool crit = false;
         bool dodge = false;
         uint32_t school = 0;
+        uint32_t identity = 0;
     };
 
     class World
@@ -111,6 +114,7 @@ namespace CoAPetBattles::Battle
         virtual bool TakeItems(uint64_t, uint32_t, uint32_t) { return false; }
         virtual void GiveItems(uint64_t, uint32_t, uint32_t) { }
         virtual void Log(uint64_t, CombatLogEntry const&) { }
+        virtual void PetSpellPatch(uint64_t, Protocol::PatchState) { }
     };
 
     struct EnemySpec

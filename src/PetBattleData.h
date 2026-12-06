@@ -216,6 +216,7 @@ namespace CoAPetBattles
         std::vector<ZoneSpecies> zoneSpecies;
         std::vector<Presentation> presentations;
         std::vector<PetSpell> petSpells;
+        std::string petSpellMarker;
         Engine::RuneData runes;
     };
 

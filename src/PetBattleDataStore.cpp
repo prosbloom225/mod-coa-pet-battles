@@ -245,7 +245,10 @@ namespace CoAPetBattles
                 return;
             std::string const problem = PetSpellsUnusable(data.petSpells);
             if (problem.empty())
+            {
+                data.petSpellMarker = SpellDbcMarker();
                 return;
+            }
             LOG_ERROR("server.loading", "Pet ability spells disabled: {}", problem);
             data.petSpells.clear();
         }

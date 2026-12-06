@@ -117,6 +117,17 @@ namespace CoAPetBattles::Protocol
         return player && _peers.Has(player->GetGUID().GetCounter(), addon);
     }
 
+    void AddonChannel::SetPetSpells(Player* player, bool patched)
+    {
+        if (player)
+            _peers.SetPetSpells(player->GetGUID().GetCounter(), patched);
+    }
+
+    bool AddonChannel::PetSpells(Player const* player) const
+    {
+        return player && _peers.PetSpells(player->GetGUID().GetCounter());
+    }
+
     void AddonChannel::Forget(Player* player)
     {
         if (player)

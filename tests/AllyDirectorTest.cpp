@@ -42,6 +42,7 @@ namespace
             uint32_t visualSpell = 0;
             bool closeIn = false;
             uint32_t damageSpell = 0;
+            uint32_t identitySpell = 0;
         };
 
         bool eligible = true;
@@ -67,13 +68,13 @@ namespace
         }
         std::pair<double, double> PetLevelQuality(uint64_t) const override { return { petLevel, 4 }; }
         void Strike(uint64_t, uint64_t, uint64_t victim, uint32_t amount, bool crit, uint32_t visualSpell,
-            uint32_t damageSpell, bool, bool closeIn) override
+            uint32_t damageSpell, uint32_t identitySpell, bool, bool closeIn) override
         {
-            calls.push_back({ 'S', victim, amount, crit, visualSpell, closeIn, damageSpell });
+            calls.push_back({ 'S', victim, amount, crit, visualSpell, closeIn, damageSpell, identitySpell });
         }
-        void Heal(uint64_t, uint64_t, uint32_t amount, uint32_t visualSpell) override
+        void Heal(uint64_t, uint64_t, uint32_t amount, uint32_t visualSpell, uint32_t identitySpell) override
         {
-            calls.push_back({ 'H', 0, amount, false, visualSpell });
+            calls.push_back({ 'H', 0, amount, false, visualSpell, false, 0, identitySpell });
         }
         void Follow(uint64_t, uint64_t) override { calls.push_back({ 'F' }); }
         AllyRuneMods Runes(uint64_t) const override { return runes; }
