@@ -106,7 +106,8 @@ namespace CoAPetBattles::Ally
         uint32_t const amount = uint32_t(std::lround(points * perPoint * factor * mods.powerRatio * mods.speedRatio *
             critMultiplier));
         if (amount)
-            _world.Strike(character, handle, *target, amount, crit, action.visualSpell, action.ranged, entry.closeIn);
+            _world.Strike(character, handle, *target, amount, crit, action.visualSpell, action.damageSpell,
+                action.ranged, entry.closeIn);
     }
 
     void Registry::Tick()

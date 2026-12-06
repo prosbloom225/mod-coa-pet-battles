@@ -34,6 +34,10 @@ with each pet's own numbers, round resolution with all 42 retail effect handlers
 passives, forced swaps, the trap and the enemy AI. It uses only the standard library and the loaded data, and draws
 every random number through one interface in upstream's order.
 
+One rule differs from upstream by decision (2026-12-06): a Humanoid recovers 4% of its maximum health once per round
+in which it dealt damage, as retail's Humanoid passive says ("if they dealt damage this round"); upstream heals after
+every damaging hit. The replay fixtures below run with upstream's rule (`Fixtures::UpstreamSettings`).
+
 It is proven against upstream by replay. `tools/pet_data/trace_upstream.py` ran 113 seeded battles (1v1 and 3v3,
 levels 1–25, 1,317 rounds) through upstream's own Lua and recorded every roll, command, event and pet state in
 `tests/fixtures/`. The unit tests replay each battle through the C++ engine and require identical events, statuses,
@@ -187,6 +191,11 @@ combat log shows the pet as the source and the ability's visual spell as the spe
   second at `Ally.AnchorItemLevel`, growing by `Ally.Growth` every `Ally.GrowthStep` owner item levels (2,500 at item
   level 65, 3,000 at 72). Each kit is simulated over 100 seeded fights of 240 rounds, with base crit (5%, double
   damage) and its damage buffs, to find the value of one damage point. Armor, resistances and absorbs reduce the hits.
+- **School**: each hit is dealt in the school of its ability's family, through one of seven server-only spells
+  (15099990–15099996, `spell_dbc`): Humanoid, Beast, Critter, Flying and Mechanical are Physical (melee, or ranged for
+  ranged abilities), Magic Arcane, Elemental Nature, Aquatic Frost, Dragonkin Fire, Undead Shadow. The animation and
+  the combat log keep the ability's visual spell, with the hit's school. Allies stay disabled while these spells are
+  missing.
 - **Healing**: point heals and heal-over-time auras heal the owner instead of the pet, only while the owner is below
   `Ally.HealBelowPercent` health; a heal replaces that round's attack. One heal point restores `Ally.HealPoint` health
   at the anchor item level on the same curve, for every pet (Healing Wave: 1,000 at item level 65).

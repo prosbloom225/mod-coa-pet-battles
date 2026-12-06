@@ -38,6 +38,7 @@ namespace CoAPetBattles::AllyFixture
             return std::nullopt;
         Engine::PetAbility ability;
         ability.id = def->id;
+        ability.family = def->family;
         ability.cooldown = def->cooldown;
         ability.turns = def->main;
         if (visualSpell)

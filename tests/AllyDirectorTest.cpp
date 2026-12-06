@@ -41,6 +41,7 @@ namespace
             bool crit = false;
             uint32_t visualSpell = 0;
             bool closeIn = false;
+            uint32_t damageSpell = 0;
         };
 
         bool eligible = true;
@@ -66,9 +67,9 @@ namespace
         }
         std::pair<double, double> PetLevelQuality(uint64_t) const override { return { petLevel, 4 }; }
         void Strike(uint64_t, uint64_t, uint64_t victim, uint32_t amount, bool crit, uint32_t visualSpell,
-            bool, bool closeIn) override
+            uint32_t damageSpell, bool, bool closeIn) override
         {
-            calls.push_back({ 'S', victim, amount, crit, visualSpell, closeIn });
+            calls.push_back({ 'S', victim, amount, crit, visualSpell, closeIn, damageSpell });
         }
         void Heal(uint64_t, uint64_t, uint32_t amount, uint32_t visualSpell) override
         {
@@ -134,6 +135,7 @@ TEST(CoAPetBattlesAllyDirector, StrikesTheEngagedTargetWithCalibratedDamage)
     ASSERT_EQ(arena.world.Amounts('S'), (std::vector<uint32_t> { Hit(20, 2500), Hit(20, 2500) }));
     EXPECT_EQ(arena.world.calls.front().target, Mob);
     EXPECT_EQ(arena.world.calls.front().visualSpell, 61685u);
+    EXPECT_EQ(arena.world.calls.front().damageSpell, DamageSpell::Frost);
     EXPECT_FALSE(arena.world.calls.front().crit);
     EXPECT_TRUE(arena.allies.Engaged(Owner));
 }

@@ -1,5 +1,6 @@
 #include "Follow/AllyKit.h"
 #include "Engine/Round.h"
+#include "Engine/Rules.h"
 #include <algorithm>
 #include <set>
 
@@ -84,6 +85,17 @@ namespace CoAPetBattles::Ally
         }
     }
 
+    uint32_t DamageSpellFor(int32_t family, bool ranged)
+    {
+        static constexpr std::array<uint32_t, Engine::Families.size()> MagicSchool = { 0, DamageSpell::Fire, 0,
+            DamageSpell::Shadow, 0, DamageSpell::Arcane, DamageSpell::Nature, 0, DamageSpell::Frost, 0 };
+        if (family < 0 || size_t(family) >= MagicSchool.size())
+            return 0;
+        if (MagicSchool[family])
+            return MagicSchool[family];
+        return ranged ? DamageSpell::PhysicalRanged : DamageSpell::PhysicalMelee;
+    }
+
     std::optional<AllyAbility> ConvertAbility(Engine::Catalog const& catalog, Engine::PetAbility const& ability,
         int32_t slot)
     {
@@ -92,6 +104,7 @@ namespace CoAPetBattles::Ally
         out.slot = slot;
         out.visualSpell = ability.vis ? uint32_t(*ability.vis) : 0;
         out.ranged = ability.ranged;
+        out.damageSpell = DamageSpellFor(int32_t(ability.family), ability.ranged);
         out.cooldown = uint32_t(std::max(0.0, ability.cooldown));
         bool accuracySet = false;
         for (Engine::Turn const& turn : ability.turns)

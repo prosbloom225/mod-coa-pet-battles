@@ -52,6 +52,7 @@ namespace CoAPetBattles::Battle
         uint32_t overkill = 0;
         bool crit = false;
         bool dodge = false;
+        uint32_t school = 0;
     };
 
     class World

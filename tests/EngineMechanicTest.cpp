@@ -22,6 +22,7 @@ namespace
     constexpr uint32_t Blaze = 900042;
     constexpr uint32_t BlazeAura = 900043;
     constexpr uint32_t Tantrum = 900050;
+    constexpr uint32_t Flurry = 900060;
 
     class ConstantRng : public Rng
     {
@@ -57,7 +58,7 @@ namespace
         return { 0, 0, 0, prop, aura, params };
     }
 
-    Catalog const& MechanicCatalog()
+    DataSet const& MechanicData()
     {
         static DataSet const data = []
         {
@@ -80,13 +81,26 @@ namespace
             AddAbility(d, Tantrum, "Tantrum", 9, { { Effect(24, { 7, 100, 0, 0, 0, 0 }),
                 Effect(24, { 7, 100, 0, 0, 0, 0 }), Effect(24, { 14, 100, 0, 0, 0, 0 }) } },
                 "Deals damage to the enemy and half that damage to their backline pets.");
+            AddAbility(d, Flurry, "Flurry", 0, { { Effect(24, { 7, 100, 0, 0, 0, 0 }),
+                Effect(24, { 7, 100, 0, 0, 0, 0 }), Effect(24, { 7, 100, 0, 0, 0, 0 }) } });
             d.auraStates.push_back({ StunAura, "Mechanic_IsStunned", 1 });
             d.auraStates.push_back({ DodgeAura, "Stat_Dodge", 50 });
             d.auraStates.push_back({ StormAura, "Mod_PetTypeDamageDealtPercent", 25 });
             d.auraStates.push_back({ StormAura, "Mod_PetType_ID", 8 });
             return d;
         }();
-        static Catalog const catalog(data, Settings());
+        return data;
+    }
+
+    Catalog const& MechanicCatalog()
+    {
+        static Catalog const catalog(MechanicData(), Settings());
+        return catalog;
+    }
+
+    Catalog const& UpstreamMechanicCatalog()
+    {
+        static Catalog const catalog(MechanicData(), Fixtures::UpstreamSettings());
         return catalog;
     }
 
@@ -634,4 +648,24 @@ TEST(CoAPetBattlesMechanics, UpstreamSettingsKeepBacklineEffectsOnTheActivePet)
     EXPECT_TRUE(MechanicCatalog().Ability(ArcaneExplosion)->backline);
     EXPECT_FALSE(upstream.Ability(ArcaneExplosion)->backline);
     EXPECT_FALSE(MechanicCatalog().Ability(Strike)->backline);
+}
+
+TEST(CoAPetBattlesMechanics, HumanoidRecoversOncePerRoundAfterSeveralHits)
+{
+    ConstantRng rng(100);
+    Battle battle(MechanicCatalog(), { MakePet(Flurry, "Humanoid", 500) }, { Stunned(MakePet(Strike, "Critter")) },
+        rng);
+    Round(battle, "A1", "A1");
+    EXPECT_EQ(battle.At(Side::P, 1).hp, 540);
+    Round(battle, "A1", "A1");
+    EXPECT_EQ(battle.At(Side::P, 1).hp, 580);
+}
+
+TEST(CoAPetBattlesMechanics, UpstreamSettingsRecoverAfterEveryHit)
+{
+    ConstantRng rng(100);
+    Battle battle(UpstreamMechanicCatalog(), { MakePet(Flurry, "Humanoid", 500) },
+        { Stunned(MakePet(Strike, "Critter")) }, rng);
+    Round(battle, "A1", "A1");
+    EXPECT_EQ(battle.At(Side::P, 1).hp, 620);
 }

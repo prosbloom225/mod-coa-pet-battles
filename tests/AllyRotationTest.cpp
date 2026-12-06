@@ -157,3 +157,19 @@ TEST(CoAPetBattlesAllyRotation, RecastDotRefreshesInsteadOfStacking)
     EXPECT_EQ(casts, (std::vector<bool> { true, true, true, true, true, true }));
     EXPECT_EQ(damage, (std::vector<double> { 4, 4, 4, 4, 4, 4 }));
 }
+
+TEST(CoAPetBattlesAllyRotation, AuraTicksStrikeWithTheirAbilitysDamageSpell)
+{
+    std::optional<AllyAbility> siphon = Convert(212, 1);
+    ASSERT_TRUE(siphon);
+    siphon->cooldown = 5;
+    AllyKit kit;
+    kit.abilities.push_back(*siphon);
+    EdgeRng last(true);
+    RotationState state;
+    Step(kit, state, false, last);
+    RoundAction const tick = Step(kit, state, false, last);
+    EXPECT_FALSE(tick.newCast);
+    EXPECT_GT(tick.damagePoints, 0);
+    EXPECT_EQ(tick.damageSpell, DamageSpell::Shadow);
+}

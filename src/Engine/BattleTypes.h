@@ -145,6 +145,7 @@ namespace CoAPetBattles::Engine
         double damageScale = 1;
         bool revived = false;
         std::optional<double> dragonRound;
+        std::optional<double> recoveredRound;
         uint32_t display = 0;
 
         PetAbility const* Ability(int32_t slot) const
