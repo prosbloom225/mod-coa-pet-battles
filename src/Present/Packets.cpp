@@ -112,7 +112,8 @@ namespace CoAPetBattles::Present
     void SendCombatLog(Player* player, Unit* source, Unit* target, Battle::CombatLogEntry const& entry)
     {
         SpellInfo const* spell = entry.spell ? sSpellMgr->GetSpellInfo(entry.spell) : nullptr;
-        uint32 const school = spell ? spell->GetSchoolMask() : uint32(SPELL_SCHOOL_MASK_NORMAL);
+        uint32 const school = entry.school ? entry.school :
+            spell ? spell->GetSchoolMask() : uint32(SPELL_SCHOOL_MASK_NORMAL);
         switch (entry.kind)
         {
             case Battle::LogKind::Damage:

@@ -176,6 +176,16 @@ namespace CoAPetBattles::Engine
             ev.push_back(e);
         }
 
+        bool Recovers(Battle const& b, Pet& pet)
+        {
+            if (!b.catalog || !b.catalog->Config().humanoidRecoveryPerRound)
+                return true;
+            if (pet.recoveredRound == b.round)
+                return false;
+            pet.recoveredRound = b.round;
+            return true;
+        }
+
         double DoHeal(Battle& b, std::vector<Event>& ev, Side s, int32_t i, double amount,
             std::optional<bool> quick = std::nullopt)
         {
@@ -419,7 +429,7 @@ namespace CoAPetBattles::Engine
             ev.push_back(e);
             if (!b.runeCounter)
                 RuneHitProcs(b, ev, s, pet, o, oi, tgt, dmg);
-            if (pet.family == "Humanoid" && PassiveActive(pet) && dmg > 0 && pet.hp > 0)
+            if (pet.family == "Humanoid" && PassiveActive(pet) && dmg > 0 && pet.hp > 0 && Recovers(b, pet))
                 DoHeal(b, ev, s, b.Active(s), std::floor(pet.max * 0.04), true);
             {
                 auto table = tgt.auras.Share();

@@ -1,5 +1,7 @@
 #include "AllyFixture.h"
+#include "Engine/Rules.h"
 #include <gtest/gtest.h>
+#include <string_view>
 
 using namespace CoAPetBattles;
 using namespace CoAPetBattles::Ally;
@@ -8,6 +10,14 @@ using namespace CoAPetBattles::AllyFixture;
 namespace
 {
     using Pairs = std::vector<std::pair<double, double>>;
+
+    int32_t Family(std::string_view name)
+    {
+        for (size_t index = 0; index < Engine::Families.size(); ++index)
+            if (name == Engine::Families[index])
+                return int32_t(index);
+        return -1;
+    }
 
     Pairs Yields(std::vector<RoundYield> const& yields)
     {
@@ -31,6 +41,7 @@ TEST(CoAPetBattlesAllyKit, KelpfinKitHasWaterJetHealingWaveAndFrogKiss)
     EXPECT_EQ(waterJet->accuracy, 100u);
     EXPECT_EQ(waterJet->visualSpell, 61685u);
     EXPECT_TRUE(waterJet->ranged);
+    EXPECT_EQ(waterJet->damageSpell, DamageSpell::Frost);
 
     AllyAbility const* healingWave = Find(kit, 123);
     ASSERT_NE(healingWave, nullptr);
@@ -113,4 +124,27 @@ TEST(CoAPetBattlesAllyKit, AbilitiesWithNoUsableVisualAreLeftOut)
 
     FillMissingVisuals(kit, [](uint32_t) { return false; }, 0);
     EXPECT_TRUE(kit.abilities.empty());
+}
+
+TEST(CoAPetBattlesAllyKit, DamageSpellFollowsTheAbilityFamily)
+{
+    EXPECT_EQ(DamageSpellFor(Family("Aquatic"), true), DamageSpell::Frost);
+    EXPECT_EQ(DamageSpellFor(Family("Undead"), false), DamageSpell::Shadow);
+    EXPECT_EQ(DamageSpellFor(Family("Magic"), false), DamageSpell::Arcane);
+    EXPECT_EQ(DamageSpellFor(Family("Elemental"), false), DamageSpell::Nature);
+    EXPECT_EQ(DamageSpellFor(Family("Dragonkin"), true), DamageSpell::Fire);
+    for (std::string_view physical : { "Humanoid", "Flying", "Critter", "Beast", "Mechanical" })
+    {
+        EXPECT_EQ(DamageSpellFor(Family(physical), false), DamageSpell::PhysicalMelee) << physical;
+        EXPECT_EQ(DamageSpellFor(Family(physical), true), DamageSpell::PhysicalRanged) << physical;
+    }
+    EXPECT_EQ(DamageSpellFor(-1, false), 0u);
+    EXPECT_EQ(DamageSpellFor(int32_t(Engine::Families.size()), false), 0u);
+}
+
+TEST(CoAPetBattlesAllyKit, DamageOverTimeKeepsItsAbilityFamily)
+{
+    std::optional<AllyAbility> const siphon = Convert(212, 1);
+    ASSERT_TRUE(siphon);
+    EXPECT_EQ(siphon->damageSpell, DamageSpell::Shadow);
 }

@@ -951,7 +951,7 @@ namespace CoAPetBattles::Battle
         {
             Store::OwnedPet const* pet = OwnedFollower(character);
             std::shared_ptr<Engine::Catalog const> catalog = sPetBattleData->Catalog();
-            if (!pet || !catalog || !catalog->Species(pet->species))
+            if (!pet || !catalog || !catalog->Species(pet->species) || !DamageSpellsLoaded())
                 return std::nullopt;
             Engine::SeededRng rng(pet->id);
             std::array<int32_t, 3> const picks { pet->picks[0], pet->picks[1], pet->picks[2] };
@@ -1000,13 +1000,13 @@ namespace CoAPetBattles::Battle
         }
 
         void Strike(uint64_t character, uint64_t handle, uint64_t target, uint32_t amount, bool crit,
-            uint32_t visualSpell, bool ranged, bool closeIn) override
+            uint32_t visualSpell, uint32_t damageSpell, bool ranged, bool closeIn) override
         {
             Player* owner = Find(character);
             Creature* pet = _followers.Pet(handle);
             Unit* victim = owner ? ObjectAccessor::GetUnit(*owner, ObjectGuid(target)) : nullptr;
-            SpellInfo const* spell = sSpellMgr->GetSpellInfo(visualSpell);
-            if (!owner || !pet || !victim || !victim->IsAlive() || !spell)
+            SpellInfo const* spell = sSpellMgr->GetSpellInfo(damageSpell);
+            if (!owner || !pet || !victim || !victim->IsAlive() || !spell || !ServerSpell(visualSpell))
                 return;
             Approach(handle, pet, victim, closeIn);
             float const reach = ranged ? MaxRange : pet->GetMeleeRange(victim);
@@ -1017,7 +1017,7 @@ namespace CoAPetBattles::Battle
             owner->DealSpellDamage(&damage, false);
             Present::SendVisualCast(pet, victim, visualSpell);
             Present::SendCombatLog(owner, pet, victim, { LogKind::Damage, 0, 0, visualSpell, damage.damage,
-                damage.overkill, crit, false });
+                damage.overkill, crit, false, spell->GetSchoolMask() });
         }
 
         void Heal(uint64_t character, uint64_t handle, uint32_t amount, uint32_t visualSpell) override
@@ -1055,6 +1055,22 @@ namespace CoAPetBattles::Battle
         static bool ServerSpell(uint32_t spell)
         {
             return spell && sSpellMgr->GetSpellInfo(spell);
+        }
+
+        static bool DamageSpellsLoaded()
+        {
+            static bool const loaded = []
+            {
+                std::string missing;
+                for (uint32_t spell : Ally::DamageSpell::All)
+                    if (!ServerSpell(spell))
+                        missing += (missing.empty() ? "" : ", ") + std::to_string(spell);
+                if (!missing.empty())
+                    LOG_ERROR("module", "Battle pet allies are disabled: their damage spells {} are missing from "
+                        "spell_dbc", missing);
+                return missing.empty();
+            }();
+            return loaded;
         }
 
         static uint32_t MostUsedVisual()
