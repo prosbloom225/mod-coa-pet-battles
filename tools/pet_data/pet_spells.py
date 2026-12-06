@@ -230,6 +230,56 @@ def write_sql(path, assigned, rows, columns):
     Path(path).write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
+def raw_value(value, kind):
+    if kind == 'float':
+        return struct.unpack('<I', struct.pack('<f', value))[0]
+    return value & 0xFFFFFFFF
+
+
+def rows_from_sql(tables, columns):
+    strings = set(string_fields(columns))
+    rows = []
+    for record in sorted(tables.get('spell_dbc', [])):
+        values = [0 if index in strings else raw_value(value, kind)
+                  for index, (value, (_, kind)) in enumerate(zip(record, columns))]
+        rows.append(Row(values, tuple(record[start] for start in (NAME, RANK, DESCRIPTION, TOOLTIP))))
+    return rows
+
+
+def marker_hash(rows):
+    prefix = marker_name('')
+    found = [row.texts[0][len(prefix):] for row in rows if row.texts[0].startswith(prefix)]
+    if len(found) != 1:
+        raise GenerationError(f'expected one marker spell, found {len(found)}')
+    return found[0]
+
+
+def client_dbc(base, rows):
+    if base.fields != FIELDS or base.record_size != FIELDS * 4:
+        raise GenerationError(f'{base.name} has {base.fields} fields, expected {FIELDS}')
+    taken = set(spell_records(base))
+    clashes = sorted(row.values[ID] for row in rows if row.values[ID] in taken)
+    if clashes:
+        raise GenerationError(f'{base.name} already has spells {clashes[:10]}')
+    block = bytearray(base.data[base.string_start:])
+    offsets = {}
+
+    def offset(text):
+        if text not in offsets:
+            offsets[text] = len(block)
+            block.extend(text.encode('utf-8') + b'\0')
+        return offsets[text]
+
+    records = bytearray()
+    for row in rows:
+        values = list(row.values)
+        for start, text in zip((NAME, RANK, DESCRIPTION, TOOLTIP), row.texts):
+            values[start:start + 16] = [offset(text)] * 16
+        records += struct.pack(f'<{FIELDS}I', *values)
+    header = struct.pack('<4s4I', b'WDBC', base.rows + len(rows), FIELDS, FIELDS * 4, len(block))
+    return header + base.data[20:base.string_start] + bytes(records) + bytes(block)
+
+
 def mysql_rows(defaults, query):
     result = subprocess.run(['mysql', f'--defaults-file={defaults}', '--batch', '--raw', '--skip-column-names',
                              'acore_world', '-e', query], check=True, capture_output=True, text=True)

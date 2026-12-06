@@ -289,6 +289,22 @@ would undo those changes, so treat a re-import as a deliberate replacement.
 A stand-in whose species is removed later keeps its `creature_template` row (that table is never deleted from), but
 loses its model rows on the next import; retire it with an explicit update rather than leaving the entry behind.
 
+## Pet ability spells
+
+`tools/pet_data/pet_spells.py` writes `rev_20261206_01_coa_pet_ability_spells.sql`: one spell per ability display name
+(retail name first, its most used icon, its family's school), the Recovery, Vampire and Revenge passives, a hidden copy
+(Attributes `0x180`, a dummy aura, only the speed, visual and missile fields) of every borrowed visual and cue, and a
+marker naming the base Spell.dbc hash. `coa_pet_spell` records each id by role and key, so a rerun keeps existing ids
+and appends new ones within 15000000-15099989.
+
+```
+python3 -B modules/mod-coa-pet-battles/tools/pet_data/pet_spells.py sql --defaults-file <mysql cnf> \
+    --dbc <server data>/dbc \
+    --out modules/mod-coa-pet-battles/data/sql/db-world/rev_20261206_01_coa_pet_ability_spells.sql
+```
+
+The same rows make the optional client patch; see `client/README.md`.
+
 ## Re-recording the replay fixtures
 
 `tests/fixtures/` was recorded from the same export and upstream commit. The run is deterministic and refuses to
