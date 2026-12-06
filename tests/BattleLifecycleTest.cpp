@@ -94,7 +94,24 @@ namespace
         uint32_t SweepStandIns(uint64_t, float) override { return 0; }
         void Refused(uint64_t, std::string const& command) override { refused.push_back(command); }
 
+        std::vector<Engine::PetRuneBonus> RuneBonuses(uint64_t, std::vector<uint32_t> const& petIds) override
+        {
+            Engine::PetRuneBonus bonus;
+            bonus.powerPct = runePowerPct;
+            return std::vector<Engine::PetRuneBonus>(petIds.size(), bonus);
+        }
+
         std::vector<std::string> refused;
+        double runePowerPct = 0;
+
+        std::vector<std::string> SentWithPrefix(std::string const& prefix) const
+        {
+            std::vector<std::string> lines;
+            for (std::string const& line : sent)
+                if (line.rfind(prefix, 0) == 0)
+                    lines.push_back(line);
+            return lines;
+        }
 
         bool SentStartingWith(std::string const& prefix) const
         {
@@ -342,6 +359,36 @@ TEST(CoAPetBattlesLifecycle, OwnedIdClientGetsEveryPetsDetailsForTooltips)
     EXPECT_TRUE(arena.world.SentStartingWith("pbt|pcd|E|0,0,0"));
     for (std::string const& line : arena.world.sent)
         EXPECT_LE(line.size(), 240u) << line;
+}
+
+TEST(CoAPetBattlesLifecycle, BattleAbilityTipsUseRunedPower)
+{
+    Arena plain;
+    Arena runed;
+    runed.world.runePowerPct = 100;
+    for (Arena* arena : { &plain, &runed })
+    {
+        arena->Start();
+        arena->RunFor(3000);
+        ASSERT_TRUE(arena->world.SentStartingWith("pbt|turn|go;"));
+    }
+    std::vector<std::string> const plainTips = plain.world.SentWithPrefix("pbt|abil|");
+    ASSERT_FALSE(plainTips.empty());
+    EXPECT_NE(runed.world.SentWithPrefix("pbt|abil|"), plainTips);
+    EXPECT_EQ(runed.world.SentWithPrefix("pbt|eabil|"), plain.world.SentWithPrefix("pbt|eabil|"));
+}
+
+TEST(CoAPetBattlesLifecycle, JournalAbilityTipsUseRunedPower)
+{
+    Arena plain;
+    Arena runed;
+    runed.world.runePowerPct = 100;
+    uint32_t const petId = plain.world.journal->Pets().front()->id;
+    for (Arena* arena : { &plain, &runed })
+        arena->battles.Message(7, "pbj", "abil2", std::to_string(petId));
+    std::vector<std::string> const plainTips = plain.world.SentWithPrefix("pbj|abl2|");
+    ASSERT_FALSE(plainTips.empty());
+    EXPECT_NE(runed.world.SentWithPrefix("pbj|abl2|"), plainTips);
 }
 
 TEST(CoAPetBattlesLifecycle, SpeciesClientGetsNoPetDetails)

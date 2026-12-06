@@ -2,6 +2,7 @@
 #define COA_PET_BATTLE_PROTOCOL_JOURNAL_MESSAGES_H
 
 #include "Engine/Catalog.h"
+#include "Engine/RuneBonus.h"
 #include "Store/Journal.h"
 #include <functional>
 #include <optional>
@@ -25,6 +26,7 @@ namespace CoAPetBattles::Protocol
         std::function<void()> dismiss;
         std::function<uint32_t()> follower;
         std::function<std::optional<uint32_t>()> prime;
+        std::function<Engine::PetRuneBonus(uint32_t petId)> runeBonus;
         uint32_t now = 0;
         bool ownedIds = false;
     };

@@ -1337,6 +1337,9 @@ constexpr uint64_t AutoplayDelayMs = 1000;
                     for (size_t i = 0; i < theirs.size() && i < enemies->size(); ++i)
                         if ((*enemies)[i].boss)
                             Engine::ApplyBossRunes(theirs[i], *data, *settings, (*enemies)[i].boss);
+        for (std::vector<Engine::Pet>* team : { &mine, &theirs })
+            for (Engine::Pet& pet : *team)
+                Engine::DescribeAbilities(*_catalog, pet);
         auto session = std::make_shared<Session>(*this, character, std::move(mine), std::move(theirs));
         session->SetBoss(boss);
         session->SetWild(wild && !boss);
@@ -1595,6 +1598,11 @@ constexpr uint64_t AutoplayDelayMs = 1000;
             return ownedIds ? _world.FollowerId(character) : _world.Follower(character);
         };
         reply.prime = [this, character] { return _world.PrimeAll(character); };
+        reply.runeBonus = [this, character](uint32_t petId)
+        {
+            std::vector<Engine::PetRuneBonus> const bonuses = _world.RuneBonuses(character, { petId });
+            return bonuses.empty() ? Engine::PetRuneBonus {} : bonuses.front();
+        };
         return reply;
     }
 

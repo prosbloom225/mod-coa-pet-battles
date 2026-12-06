@@ -112,13 +112,19 @@ namespace CoAPetBattles::Engine
             if (first && level >= first->unlock)
             {
                 KitOption const& k = (chosen && level >= chosen->unlock) ? *chosen : *first;
-                PetAbility ability = k.ability;
-                ability.tip = Describe(catalog, { ability.text, &ability.turns, ability.family, std::nullopt },
-                    pet.power);
-                pet.abil[slot - 1] = ability;
+                pet.abil[slot - 1] = k.ability;
             }
         }
+        DescribeAbilities(catalog, pet);
         return pet;
+    }
+
+    void DescribeAbilities(Catalog const& catalog, Pet& pet)
+    {
+        for (std::optional<PetAbility>& ability : pet.abil)
+            if (ability)
+                ability->tip = Describe(catalog, { ability->text, &ability->turns, ability->family, std::nullopt },
+                    pet.power);
     }
 
     uint8_t RollBreed(Catalog const& catalog, uint32_t species, Rng& rng)

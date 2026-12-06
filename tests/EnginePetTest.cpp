@@ -1,7 +1,9 @@
 #include "Engine/Describe.h"
 #include "Engine/LuaNumber.h"
 #include "Engine/PetFactory.h"
+#include "Engine/Rng.h"
 #include "Engine/Rules.h"
+#include "Engine/RuneBattle.h"
 #include "FixtureReader.h"
 #include <gtest/gtest.h>
 #include <iterator>
@@ -184,6 +186,34 @@ TEST(CoAPetBattlesEngine, DescribeMatchesUpstreamForEveryKitAbility)
     EXPECT_GT(compared, 0u);
     EXPECT_GT(kitCompared, compared);
     EXPECT_EQ(excluded, 0u);
+}
+
+TEST(CoAPetBattlesEngine, AbilityTipsFollowRunedPower)
+{
+    PetRuneBonus bonus;
+    bonus.powerPct = 50;
+    size_t changed = 0;
+    for (uint32_t species : FixtureCatalog().SpeciesIds())
+    {
+        SeededRng rng(1);
+        Pet const plain = NewPet(FixtureCatalog(), species, 25, std::array<int32_t, 3> { 1, 1, 1 }, rng, 4,
+            std::nullopt);
+        Pet runed = plain;
+        ApplyRunes(runed, bonus, {});
+        DescribeAbilities(FixtureCatalog(), runed);
+        ASSERT_GT(runed.power, plain.power) << species;
+        for (int32_t slot = 1; slot <= 3; ++slot)
+        {
+            PetAbility const* ability = runed.Ability(slot);
+            if (!ability)
+                continue;
+            EXPECT_EQ(ability->tip, Describe(FixtureCatalog(), { ability->text, &ability->turns, ability->family,
+                std::nullopt }, runed.power)) << species << " slot " << slot;
+            if (ability->tip != plain.Ability(slot)->tip)
+                ++changed;
+        }
+    }
+    EXPECT_GT(changed, 0u);
 }
 
 TEST(CoAPetBattlesEngine, DescribeSurvivesMissingReferences)

@@ -165,8 +165,11 @@ namespace CoAPetBattles::Protocol
                 (!reply.ownedIds && species ? catalog.Species(*species) : nullptr);
             if (!def)
                 return false;
-            double const power = Engine::StatsForPet(*def, mine ? mine->level : 1, mine ? mine->quality : 1,
-                catalog.Config().maxLevel, mine ? mine->breed : 0).power;
+            Engine::Stats const base = Engine::StatsForPet(*def, mine ? mine->level : 1, mine ? mine->quality : 1,
+                catalog.Config().maxLevel, mine ? mine->breed : 0);
+            Engine::PetRuneBonus const bonus = mine && reply.runeBonus ? reply.runeBonus(mine->id) :
+                Engine::PetRuneBonus {};
+            double const power = bonus.Empty() ? base.power : Engine::ApplyStats(base, bonus, {}).power;
             std::string const abilityAction = reply.ownedIds ? "abl2" : "abl";
             std::string const prefix = "pbj|" + abilityAction + "|" + std::to_string(*species) + ",3,2|";
             for (Engine::KitOption const& option : Engine::Kit(catalog, def->entry))

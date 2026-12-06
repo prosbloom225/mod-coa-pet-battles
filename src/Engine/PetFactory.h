@@ -31,6 +31,7 @@ namespace CoAPetBattles::Engine
     Stats StatsForPet(SpeciesDef const& species, double level, double quality, uint8_t maxLevel, uint8_t breed);
     Pet NewPet(Catalog const& catalog, uint32_t species, double level, std::optional<std::array<int32_t, 3>> picks,
         Rng& rng, std::optional<double> quality, std::optional<double> hp, uint8_t breed = 0);
+    void DescribeAbilities(Catalog const& catalog, Pet& pet);
     uint8_t RollBreed(Catalog const& catalog, uint32_t species, Rng& rng);
     double RollQuality(Catalog const& catalog, Rng& rng);
     double XPNeeded(Catalog const& catalog, double level);
