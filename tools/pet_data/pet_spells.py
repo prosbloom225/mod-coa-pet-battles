@@ -57,7 +57,8 @@ def most_common(counter):
 
 def collect_keys(presentations, abilities):
     names = sorted({display_name(row) for row in presentations})
-    visuals = sorted({row['visual_spell'] for row in presentations if row['visual_spell']} | set(VISUAL_CUES))
+    visuals = sorted({row[column] for row in presentations for column in ('visual_spell', 'pre_spell')
+                      if row.get(column)} | set(VISUAL_CUES))
     keys = [('identity', name) for name in names]
     keys += [('passive', name) for name, _ in PASSIVES]
     keys += [('art', str(visual)) for visual in visuals]
@@ -288,9 +289,9 @@ def mysql_rows(defaults, query):
 
 def read_database(defaults):
     presentations = [{'ability': int(ability), 'name': name, 'retail_name': retail, 'icon': icon,
-                      'visual_spell': int(visual)}
-                     for ability, name, retail, icon, visual in mysql_rows(
-                         defaults, 'SELECT `ability`, `name`, `retail_name`, `icon`, `visual_spell` '
+                      'visual_spell': int(visual), 'pre_spell': int(pre_spell)}
+                     for ability, name, retail, icon, visual, pre_spell in mysql_rows(
+                         defaults, 'SELECT `ability`, `name`, `retail_name`, `icon`, `visual_spell`, `pre_spell` '
                                    'FROM `coa_pet_presentation`')]
     abilities = {int(ident): int(family) for ident, family in mysql_rows(
         defaults, 'SELECT `id`, `family` FROM `coa_pet_ability`')}

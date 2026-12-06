@@ -13,6 +13,7 @@ from client_dbc import Table
 
 HEADER = struct.Struct('<4s4I')
 VISUAL_SOURCE = 47471
+VISUAL_CUES_PRE = 18000
 
 
 def wdbc(name, records, fields, strings):
@@ -102,6 +103,8 @@ class PetSpellsTest(unittest.TestCase):
         self.assertEqual(art.values[pet_spells.AURA], pet_spells.DUMMY_AURA)
         self.assertEqual(art.values[pet_spells.EQUIPPED_CLASS], 0xFFFFFFFF)
         self.assertEqual(art.texts[0], pet_spells.ART_NAME)
+        with_pre = PRESENTATIONS + [dict(presentation(1, 'Rip'), pre_spell=VISUAL_CUES_PRE)]
+        self.assertIn(('art', str(VISUAL_CUES_PRE)), pet_spells.collect_keys(with_pre, ABILITIES))
         cues = {value for role, value in assigned if role == 'art'}
         self.assertTrue({str(cue) for cue in pet_spells.VISUAL_CUES} <= cues)
 

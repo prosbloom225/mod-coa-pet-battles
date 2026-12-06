@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace CoAPetBattles::Engine
@@ -79,6 +80,11 @@ namespace CoAPetBattles::Engine
         std::array<double, 2> const* Xp(double level) const;
         std::vector<uint32_t> SpeciesIds() const;
         bool KitMissing(uint32_t entry) const { return _withoutKit.count(entry) != 0; }
+        bool PetSpellsReady() const { return _petSpellProblem.empty(); }
+        std::string const& PetSpellProblem() const { return _petSpellProblem; }
+        uint32_t ArtCopy(uint32_t visual) const;
+        uint32_t Passive(std::string_view name) const;
+        uint32_t Marker() const { return _marker; }
 
     private:
         Settings _settings;
@@ -90,6 +96,12 @@ namespace CoAPetBattles::Engine
         std::map<uint32_t, std::array<double, 2>> _xp;
         std::vector<Presentation> _presentations;
         std::set<uint32_t> _withoutKit;
+        std::map<uint32_t, uint32_t> _artCopies;
+        std::map<std::string, uint32_t, std::less<>> _passives;
+        uint32_t _marker = 0;
+        std::string _petSpellProblem;
+
+        void ResolvePetSpells(std::vector<PetSpell> const& spells);
     };
 }
 
