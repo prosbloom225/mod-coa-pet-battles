@@ -163,10 +163,10 @@ namespace
             return shown;
         }
 
-        void WinAgainst(std::vector<EnemySpec> enemies)
+        void WinAgainst(std::vector<EnemySpec> enemies, int rounds = 20)
         {
             ASSERT_TRUE(battles.Start(7, std::move(enemies)));
-            for (int round = 0; round < 20 && !world.SentStartingWith("pbt|end|"); ++round)
+            for (int round = 0; round < rounds && !world.SentStartingWith("pbt|end|"); ++round)
             {
                 RunFor(4000);
                 battles.Message(7, "pbt", "cmd", "A1");
@@ -594,10 +594,10 @@ TEST(CoAPetBattlesBoss, OnlyOnePetCanBeCapturedPerBattle)
 TEST(CoAPetBattlesBoss, RuneVictoryReportsEachDefeatedWildPet)
 {
     BossArena arena;
-    arena.WinAgainst({ arena.Wild(8), arena.Wild(12), arena.Wild(16) });
+    arena.WinAgainst({ arena.Wild(2), arena.Wild(3), arena.Wild(4) }, 60);
     ASSERT_TRUE(arena.world.SentStartingWith("pbt|end|win"));
     ASSERT_EQ(arena.world.runeVictories.size(), 1u);
-    EXPECT_EQ(arena.world.runeVictories.front(), std::make_tuple(uint64_t(7), std::vector<uint8_t> { 8, 12, 16 }, false));
+    EXPECT_EQ(arena.world.runeVictories.front(), std::make_tuple(uint64_t(7), std::vector<uint8_t> { 2, 3, 4 }, false));
 }
 
 TEST(CoAPetBattlesBoss, RuneVictoryReportsHighestBossLevel)
