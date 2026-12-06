@@ -714,7 +714,10 @@ namespace CoAPetBattles::Battle
                 return;
             if (Map* map = sMapMgr->FindMap(found->second.map, found->second.instance))
                 if (GameObject* crate = map->GetGameObject(found->second.guid))
-                    crate->DespawnOrUnsummon();
+                {
+                    crate->SetRespawnTime(0);
+                    crate->Delete();
+                }
             _crates.erase(found);
         }
 
