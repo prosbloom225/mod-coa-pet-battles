@@ -11,7 +11,7 @@ sys.path.insert(0, str(HERE))
 import companion_census
 import sql_reader
 
-WORLD_SQL = ROOT / 'data/sql/updates/pending_db_world'
+WORLD_SQL = HERE.parents[1] / 'data/sql/db-world'
 NEW_ROWS = {84099: 16846, 84106: 905, 983876: 36871, 500589: 589, 9931400: 34930, 9931401: 36910, 355699: 6}
 
 

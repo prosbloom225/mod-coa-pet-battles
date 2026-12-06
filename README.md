@@ -6,6 +6,19 @@ Open-world, turn-based pet battles for Conquest of Azeroth, ported from the ALE 
 engine** with a GM command to try it, **phase 3: per-account pet journals** and **phase 4a: battle sessions and
 upstream's addon protocol**.
 
+## Installing
+
+Clone the module into the server checkout's `modules/` folder and rebuild:
+
+```sh
+git clone https://github.com/prosbloom225/mod-coa-pet-battles.git modules/mod-coa-pet-battles
+```
+
+The SQL updates live in `data/sql/db-world/` and `data/sql/db-characters/`; the server's database updater applies
+them on startup like any module's. On a realm that already applied them from the server repository's
+`data/sql/updates/pending_db_*`, they carry the same names and contents, so the updater only marks them as module
+updates and runs nothing again. Players also need the addons in `client/` (see `client/README.md`).
+
 ## What it does now
 
 At world startup the module loads the `coa_pet_*` world tables into memory and checks every reference (species →
@@ -213,7 +226,7 @@ R<round> <pet> faints.
 
 ## Data
 
-The data is CoA-owned: tune it with ordinary pending SQL updates. It was imported once from the upstream Lua's
+The data is CoA-owned: tune it with new SQL updates in `data/sql/db-world/`. It was imported once from the upstream Lua's
 effective state after loading (the generated tables plus the code that runs when they load: family clones of
 abilities, synthetic wild kits, extra zones), and each species' ability names, icons, tooltips and visuals were
 resolved by upstream's own `C.Kit` at import time.

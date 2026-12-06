@@ -14,8 +14,8 @@ namespace CoAPetBattles::Testing
 {
     inline std::filesystem::path RuneDataSql()
     {
-        std::filesystem::path const relative = std::filesystem::path(__FILE__).parent_path().parent_path()
-            .parent_path().parent_path() / "data/sql/updates/pending_db_world/rev_20261201_02_coa_pet_rune_data.sql";
+        std::filesystem::path const relative = std::filesystem::path(__FILE__).parent_path().parent_path() /
+            "data/sql/db-world/rev_20261201_02_coa_pet_rune_data.sql";
         if (relative.is_absolute())
             return relative;
         for (std::filesystem::path base = std::filesystem::current_path(); ; base = base.parent_path())

@@ -15,7 +15,7 @@ import import_data
 import sql_reader
 import sql_writer
 
-SCHEMA = ROOT / 'data/sql/updates/pending_db_world/rev_20261123_80_coa_pet_battles_schema.sql'
+SCHEMA = HERE.parents[1] / 'data/sql/db-world/rev_20261123_80_coa_pet_battles_schema.sql'
 FIXTURE = HERE / 'fixtures' / 'mini_export.json'
 
 

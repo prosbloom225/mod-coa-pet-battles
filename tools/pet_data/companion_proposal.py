@@ -70,7 +70,7 @@ def keyword_family(name):
 
 
 def load(args):
-    tables = sql_reader.read(sorted((ROOT / 'data/sql/updates/pending_db_world').glob(
+    tables = sql_reader.read(sorted((HERE.parents[1] / 'data/sql/db-world').glob(
         'rev_2026112[34]_*_coa_pet_battles_*.sql')))
     review = list(csv.DictReader(open(MODULE / 'data/companion_review.tsv', encoding='utf-8'), delimiter='\t'))
     retail = Path(args.retail)

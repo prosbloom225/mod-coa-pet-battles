@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS `coa_pet_boss`;
+CREATE TABLE `coa_pet_boss` (
+  `boss_entry` INT UNSIGNED NOT NULL,
+  `species` INT UNSIGNED NOT NULL,
+  `map` SMALLINT UNSIGNED NOT NULL,
+  `encounter` TINYINT UNSIGNED NULL DEFAULT NULL,
+  `level` TINYINT UNSIGNED NOT NULL DEFAULT 25,
+  `health_multiplier` FLOAT NULL DEFAULT NULL,
+  `damage_multiplier` FLOAT NULL DEFAULT NULL,
+  `comment` VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`boss_entry`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

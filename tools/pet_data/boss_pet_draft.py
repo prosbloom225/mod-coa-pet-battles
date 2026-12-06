@@ -463,7 +463,7 @@ def dbc_lookup(dbc_directory):
 
 
 def pet_data_tables():
-    world = ROOT / 'data/sql/updates/pending_db_world'
+    world = HERE.parents[1] / 'data/sql/db-world'
     return sql_reader.read(sorted(path for path in world.glob('rev_*_coa_pet_*.sql')
                                   if '_coa_pet_boss' not in path.name))
 

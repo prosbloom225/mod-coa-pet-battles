@@ -9,7 +9,7 @@ sys.path.insert(0, str(HERE))
 import sql_reader
 from trace_battles import FIXTURES, read_world
 
-SQL = HERE.parents[3] / 'data/sql/updates/pending_db_world'
+SQL = HERE.parents[1] / 'data/sql/db-world'
 CRITTER_TEMPLATES = {24270: (31, 0)}
 HELLFIRE, ELWYNN = 3483, 12
 REQUIRED = (

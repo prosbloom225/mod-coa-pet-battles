@@ -63,7 +63,7 @@ def main():
     parser.add_argument('--spell-dbc', required=True)
     parser.add_argument('--mysql-defaults', required=True)
     parser.add_argument('--world-db', default='acore_world')
-    parser.add_argument('--pet-sql-dir', default=str(ROOT / 'data/sql/updates/pending_db_world'))
+    parser.add_argument('--pet-sql-dir', default=str(HERE.parents[1] / 'data/sql/db-world'))
     parser.add_argument('--out', default=str(ROOT / 'modules/mod-coa-pet-battles/data/companion_review.tsv'))
     args = parser.parse_args()
 

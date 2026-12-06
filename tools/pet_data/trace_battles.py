@@ -477,7 +477,7 @@ def read_world(path):
 
 def sizes_from_sql(world):
     import sql_reader
-    root = HERE.parents[3] / 'data/sql/updates/pending_db_world'
+    root = HERE.parents[1] / 'data/sql/db-world'
     tables = sql_reader.read(sorted(root.glob('rev_2026112[34]_*_coa_pet_battles_*.sql')))
     species = set(world['displays']) | set(world['model_info'])
     displays = {display for rows in world['displays'].values() for display in rows}

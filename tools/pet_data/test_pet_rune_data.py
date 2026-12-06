@@ -8,7 +8,7 @@ sys.path.insert(0, str(HERE))
 
 import sql_reader
 
-WORLD = ROOT / 'data/sql/updates/pending_db_world'
+WORLD = HERE.parents[1] / 'data/sql/db-world'
 SCHEMA = WORLD / 'rev_20261201_01_coa_pet_rune_schema.sql'
 DATA = WORLD / 'rev_20261201_02_coa_pet_rune_data.sql'
 

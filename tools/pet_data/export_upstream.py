@@ -9,7 +9,7 @@ sys.path.insert(0, str(HERE))
 
 from tables import TABLES
 
-SCHEMA = HERE.parents[3] / 'data/sql/updates/pending_db_world/rev_20261123_80_coa_pet_battles_schema.sql'
+SCHEMA = HERE.parents[1] / 'data/sql/db-world/rev_20261123_80_coa_pet_battles_schema.sql'
 OLD_STAND_IN_BASE = 9000000
 INTEGER_RANGES = {
     'TINYINT UNSIGNED': (0, 255), 'TINYINT': (-128, 127), 'SMALLINT UNSIGNED': (0, 65535),

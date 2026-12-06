@@ -21,7 +21,7 @@ EXPLICIT_STAND_IN_LIMIT = 9899999
 GENERATED_TABLES = ('coa_pet_species', 'coa_pet_kit', 'coa_pet_kit_ability', 'coa_pet_presentation',
                     'coa_pet_companion', 'coa_pet_standin')
 ACCEPTED_RULES = ('1 ', '2 ', '3 ', '4 ', '5 ')
-WORLD_SQL = ROOT / 'data/sql/updates/pending_db_world'
+WORLD_SQL = HERE.parents[1] / 'data/sql/db-world'
 GENERATED_SQL = WORLD_SQL / 'rev_20261125_02_coa_pet_companion_species.sql'
 PROPOSAL = HERE.parents[1] / 'data/companion_proposal.tsv'
 TEMPLATE_SCHEMA = ROOT / 'data/sql/base/db_world/creature_template.sql'

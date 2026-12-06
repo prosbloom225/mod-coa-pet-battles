@@ -30,7 +30,7 @@ def generate(export_path, directory, date, first_number, template_schema):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--export', required=True)
-    parser.add_argument('--sql-dir', default=str(ROOT / 'data/sql/updates/pending_db_world'))
+    parser.add_argument('--sql-dir', default=str(HERE.parents[1] / 'data/sql/db-world'))
     parser.add_argument('--date', required=True)
     parser.add_argument('--first-number', type=int, required=True)
     parser.add_argument('--template-schema', default=str(ROOT / 'data/sql/base/db_world/creature_template.sql'))
