@@ -110,3 +110,9 @@ TEST(PetSpellRegistry, ProblemListsEveryMissingKey)
     for (char const* key : { "passive 'Recovery'", "art 52096", "art 18000", "marker" })
         EXPECT_NE(catalog.PetSpellProblem().find(key), std::string::npos) << key;
 }
+
+TEST(PetSpellRegistry, MarkerMatchesTheGeneratorsLowercaseHash)
+{
+    EXPECT_EQ(PetSpellMarker("D3DD607291D2D679AB"), "Pet Spells d3dd607291d2d679");
+    EXPECT_EQ(PetSpellMarker("d3dd607291d2d679"), "Pet Spells d3dd607291d2d679");
+}

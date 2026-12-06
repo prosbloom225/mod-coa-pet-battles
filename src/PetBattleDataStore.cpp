@@ -12,7 +12,6 @@
 #include "World.h"
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <string>
 
 namespace CoAPetBattles
@@ -209,12 +208,14 @@ namespace CoAPetBattles
         std::string SpellDbcMarker()
         {
             std::filesystem::path const path = std::filesystem::path(sWorld->GetDataPath()) / "dbc" / "Spell.dbc";
-            std::ifstream file(path, std::ios::binary);
+            std::ifstream file(path, std::ios::binary | std::ios::ate);
             if (!file)
                 return {};
-            std::vector<uint8> const bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-            auto const digest = Acore::Crypto::SHA256::GetDigestOf(bytes.data(), bytes.size());
-            return "Pet Spells " + ByteArrayToHexStr(digest).substr(0, 16);
+            std::vector<uint8> bytes(static_cast<size_t>(file.tellg()));
+            file.seekg(0);
+            if (!file.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size())))
+                return {};
+            return PetSpellMarker(ByteArrayToHexStr(Acore::Crypto::SHA256::GetDigestOf(bytes.data(), bytes.size())));
         }
 
         std::string PetSpellsUnusable(std::vector<PetSpell> const& spells)

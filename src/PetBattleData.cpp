@@ -2,6 +2,7 @@
 #include "Engine/Rules.h"
 #include <algorithm>
 #include <charconv>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <set>
@@ -346,6 +347,14 @@ namespace CoAPetBattles
     double BossDamageMultiplier(BossDef const& boss, BossSettings const& settings)
     {
         return boss.damageMultiplier.value_or(settings.damageMultiplier);
+    }
+
+    std::string PetSpellMarker(std::string_view sha256Hex)
+    {
+        std::string marker = "Pet Spells ";
+        for (char c : sha256Hex.substr(0, 16))
+            marker += char(std::tolower(static_cast<unsigned char>(c)));
+        return marker;
     }
 
     std::string DecimalText(double value)

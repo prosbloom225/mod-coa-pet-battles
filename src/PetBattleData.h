@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace CoAPetBattles
@@ -303,6 +304,7 @@ namespace CoAPetBattles
     std::optional<std::array<uint32_t, 6>> ParseGradeList(std::string const& text);
     std::optional<double> ParseDecimal(std::string const& text);
     std::string DecimalText(double value);
+    std::string PetSpellMarker(std::string_view sha256Hex);
 }
 
 #endif
