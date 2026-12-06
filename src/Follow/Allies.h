@@ -35,8 +35,9 @@ namespace CoAPetBattles::Ally
         virtual std::optional<AllyKit> Kit(uint64_t character) const = 0;
         virtual std::pair<double, double> PetLevelQuality(uint64_t character) const = 0;
         virtual void Strike(uint64_t character, uint64_t handle, uint64_t target, uint32_t amount, bool crit,
-            uint32_t visualSpell, uint32_t damageSpell, bool ranged, bool closeIn) = 0;
-        virtual void Heal(uint64_t character, uint64_t handle, uint32_t amount, uint32_t visualSpell) = 0;
+            uint32_t visualSpell, uint32_t damageSpell, uint32_t identitySpell, bool ranged, bool closeIn) = 0;
+        virtual void Heal(uint64_t character, uint64_t handle, uint32_t amount, uint32_t visualSpell,
+            uint32_t identitySpell) = 0;
         virtual void Follow(uint64_t character, uint64_t handle) = 0;
         virtual AllyRuneMods Runes(uint64_t) const { return {}; }
     };

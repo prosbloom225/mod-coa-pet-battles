@@ -8,6 +8,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace CoAPetBattles
@@ -138,6 +139,19 @@ namespace CoAPetBattles
         bool hop = false;
         bool spellDealsDamage = false;
         bool goesFirst = false;
+        uint32_t identitySpell = 0;
+        uint32_t artSpell = 0;
+        uint32_t preArtSpell = 0;
+    };
+
+    inline constexpr std::array<uint32_t, 4> VisualCues = { 52096, 12244, 47292, 60957 };
+    inline constexpr std::array<char const*, 3> PassiveSpellNames = { "Recovery", "Vampire", "Revenge" };
+
+    struct PetSpell
+    {
+        uint32_t id = 0;
+        std::string role;
+        std::string key;
     };
 
     struct ModelSize
@@ -202,6 +216,8 @@ namespace CoAPetBattles
         std::vector<AuraState> auraStates;
         std::vector<ZoneSpecies> zoneSpecies;
         std::vector<Presentation> presentations;
+        std::vector<PetSpell> petSpells;
+        std::string petSpellMarker;
         Engine::RuneData runes;
     };
 
@@ -288,6 +304,7 @@ namespace CoAPetBattles
     std::optional<std::array<uint32_t, 6>> ParseGradeList(std::string const& text);
     std::optional<double> ParseDecimal(std::string const& text);
     std::string DecimalText(double value);
+    std::string PetSpellMarker(std::string_view sha256Hex);
 }
 
 #endif

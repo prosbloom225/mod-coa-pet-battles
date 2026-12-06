@@ -158,7 +158,13 @@ numbers are `CoAPetBattles.Wild.*` settings with upstream's values as defaults.
 - **Combat log** (`CombatLog.Enable`): hits, damage-over-time ticks, heals, dodges and misses, and deaths reach the
   battling player's combat log as real combat-log packets, sent to that player only, with the stand-ins as source and
   target. The spell shown is the ability's visual spell, so an ability whose visual borrows another spell shows that
-  spell's name.
+  spell's name; players with the optional pet spell patch see the ability's own name instead (see below).
+- **Pet spell patch** (optional, `client/README.md`): on `pbj|hello2` the server asks for the marker spell
+  (`pbj|spellcheck|<id>`) and the addon answers with its name (`pbj|spells2|<name>`). A matching name marks the player
+  as patched: casts, effect cues and visual auras then reach that player as hidden art copies, and the combat log names
+  the ability itself (Recovery, Vampire and Revenge under their own names), in its family's school. Other players get
+  the same packets as before. A different name means an out-of-date patch: the player is told and treated as
+  unpatched. Battles and allies work the same either way.
 - **Feeding** (`pbj|feed|<species>,<item>`): a food item (consumable, food subclass, food spell category 11) whose
   required level is at least the pet's heals it `FedPercent` every `FedStepSeconds` for `FedSeconds`, while its health
   is unchanged; kept in memory as upstream does.
@@ -176,7 +182,8 @@ The summoned follower fights beside a level-60 owner (`Ally.*` settings). Once p
 pet-battle kit (owned picks, level, quality) on the owner's target, while the owner is in combat and that target is a
 living, attackable enemy in combat with the owner or the owner's group; otherwise it follows. Enemies cannot select or
 attack it, and its damage and healing are dealt as the owner's, so threat and kill credit are the owner's. The owner's
-combat log shows the pet as the source and the ability's visual spell as the spell.
+combat log shows the pet as the source and the ability's visual spell as the spell, or the ability's own spell
+with the pet spell patch.
 
 - **Ability choice**: as the pet-battle AI does, the pet finishes a multi-round ability first, then picks at random
   among its ready abilities, skipping a self-buff that is still running. While the owner is below
@@ -208,7 +215,7 @@ combat log shows the pet as the source and the ability's visual spell as the spe
   point and current target.
 
 Not yet carried over: crowd control (stuns, roots, blinds) and a PvP policy for it, pet-battle-only and defensive
-states, buffs and debuffs that other units would see, percent-of-health heals, pet ability names in the combat log,
+states, buffs and debuffs that other units would see, percent-of-health heals,
 and allies for owners below level 60.
 
 ## Trying it: `.petbattle sim`
@@ -297,6 +304,22 @@ would undo those changes, so treat a re-import as a deliberate replacement.
 
 A stand-in whose species is removed later keeps its `creature_template` row (that table is never deleted from), but
 loses its model rows on the next import; retire it with an explicit update rather than leaving the entry behind.
+
+## Pet ability spells
+
+`tools/pet_data/pet_spells.py` writes `rev_20261206_01_coa_pet_ability_spells.sql`: one spell per ability display name
+(retail name first, its most used icon, its family's school), the Recovery, Vampire and Revenge passives, a hidden copy
+(Attributes `0x180`, a dummy aura, only the speed, visual and missile fields) of every borrowed visual and cue, and a
+marker naming the base Spell.dbc hash. `coa_pet_spell` records each id by role and key, so a rerun keeps existing ids
+and appends new ones within 15000000-15099989.
+
+```
+python3 -B modules/mod-coa-pet-battles/tools/pet_data/pet_spells.py sql --defaults-file <mysql cnf> \
+    --dbc <server data>/dbc \
+    --out modules/mod-coa-pet-battles/data/sql/db-world/rev_20261206_01_coa_pet_ability_spells.sql
+```
+
+The same rows make the optional client patch; see `client/README.md`.
 
 ## Re-recording the replay fixtures
 

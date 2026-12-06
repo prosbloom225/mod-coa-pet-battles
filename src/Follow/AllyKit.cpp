@@ -105,6 +105,7 @@ namespace CoAPetBattles::Ally
         out.visualSpell = ability.vis ? uint32_t(*ability.vis) : 0;
         out.ranged = ability.ranged;
         out.damageSpell = DamageSpellFor(int32_t(ability.family), ability.ranged);
+        out.identitySpell = catalog.Identity(ability.name);
         out.cooldown = uint32_t(std::max(0.0, ability.cooldown));
         bool accuracySet = false;
         for (Engine::Turn const& turn : ability.turns)

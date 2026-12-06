@@ -148,3 +148,27 @@ TEST(CoAPetBattlesAllyKit, DamageOverTimeKeepsItsAbilityFamily)
     ASSERT_TRUE(siphon);
     EXPECT_EQ(siphon->damageSpell, DamageSpell::Shadow);
 }
+
+TEST(CoAPetBattlesAllyKit, AllyLogUsesIdentityForPatchedOwner)
+{
+    DataSet data = Fixtures::LoadData();
+    Fixtures::AddFixture(data, "ally_kits.txt");
+    Fixtures::AddPetSpells(data, "Pet Spells 0123456789abcdef");
+    Engine::Catalog const catalog(data, Settings());
+    ASSERT_TRUE(catalog.PetSpellsReady()) << catalog.PetSpellProblem();
+    Engine::SeededRng rng(1);
+    Engine::Pet const pet = Engine::NewPet(catalog, 2193, 25, std::array<int32_t, 3> { 1, 1, 1 }, rng, 4,
+        std::nullopt);
+
+    AllyKit const kit = BuildKit(catalog, pet);
+    ASSERT_FALSE(kit.abilities.empty());
+    for (AllyAbility const& ability : kit.abilities)
+    {
+        Engine::PetAbility const* source = pet.Ability(ability.slot);
+        ASSERT_NE(source, nullptr);
+        EXPECT_EQ(ability.identitySpell, catalog.Identity(source->name));
+        EXPECT_NE(ability.identitySpell, 0u);
+    }
+    for (AllyAbility const& ability : KelpfinKit().abilities)
+        EXPECT_EQ(ability.identitySpell, 0u);
+}

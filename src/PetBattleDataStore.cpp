@@ -4,7 +4,14 @@
 #include "Field.h"
 #include "Log.h"
 #include "ObjectMgr.h"
+#include "CryptoHash.h"
 #include "QueryResult.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
+#include "Util.h"
+#include "World.h"
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 namespace CoAPetBattles
@@ -149,6 +156,11 @@ namespace CoAPetBattles
                     row.damageMultiplier = f[6].Get<float>();
                 data.bosses[row.bossEntry] = row;
             });
+            if (WorldDatabase.Query("SHOW TABLES LIKE 'coa_pet_spell'"))
+                ReadRows("SELECT `id`, `role`, `key` FROM `coa_pet_spell`", [&data](Field* f)
+                {
+                    data.petSpells.push_back({ f[0].Get<uint32>(), f[1].Get<std::string>(), f[2].Get<std::string>() });
+                });
             if (!WorldDatabase.Query("SHOW TABLES LIKE 'coa_pet_rune_drop'"))
             {
                 LOG_WARN("server.loading", "Pet battle rune tables missing; runes stay disabled");
@@ -191,6 +203,63 @@ namespace CoAPetBattles
                     f[8].Get<uint32>(), f[9].Get<uint32>() } });
             });
             return data;
+        }
+
+        std::string SpellDbcMarker()
+        {
+            std::filesystem::path const path = std::filesystem::path(sWorld->GetDataPath()) / "dbc" / "Spell.dbc";
+            std::ifstream file(path, std::ios::binary | std::ios::ate);
+            if (!file)
+                return {};
+            std::vector<uint8> bytes(static_cast<size_t>(file.tellg()));
+            file.seekg(0);
+            if (!file.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size())))
+                return {};
+            return PetSpellMarker(ByteArrayToHexStr(Acore::Crypto::SHA256::GetDigestOf(bytes.data(), bytes.size())));
+        }
+
+        std::string PetSpellsUnusable(std::vector<PetSpell> const& spells)
+        {
+            std::vector<uint32_t> unknown;
+            std::optional<std::string> markerName;
+            for (PetSpell const& spell : spells)
+            {
+                SpellInfo const* info = sSpellMgr->GetSpellInfo(spell.id);
+                if (!info)
+                    unknown.push_back(spell.id);
+                else if (spell.role == "marker")
+                    markerName = info->SpellName[0] ? info->SpellName[0] : "";
+            }
+            if (!unknown.empty())
+                return std::to_string(unknown.size()) + " registry spells are not in spell_dbc (first " +
+                    std::to_string(unknown.front()) + ")";
+            std::string const expected = SpellDbcMarker();
+            if (markerName && *markerName != expected)
+                return "the marker spell is '" + *markerName + "' but the server's Spell.dbc gives '" + expected +
+                    "'; regenerate the pet spells";
+            return {};
+        }
+
+        void CheckPetSpells(DataSet& data)
+        {
+            if (data.petSpells.empty())
+                return;
+            std::string const problem = PetSpellsUnusable(data.petSpells);
+            if (problem.empty())
+            {
+                data.petSpellMarker = SpellDbcMarker();
+                return;
+            }
+            LOG_ERROR("server.loading", "Pet ability spells disabled: {}", problem);
+            data.petSpells.clear();
+        }
+
+        void LogPetSpells(Engine::Catalog const& catalog, DataSet const& data)
+        {
+            if (catalog.PetSpellsReady())
+                LOG_INFO("server.loading", "Loaded {} pet ability spells", data.petSpells.size());
+            else
+                LOG_WARN("server.loading", "Pet ability spells off: {}", catalog.PetSpellProblem());
         }
 
         void LogReport(Report const& report)
@@ -419,8 +488,10 @@ namespace CoAPetBattles
             data.labels.size(), data.states.size(), data.auraStates.size(), data.xp.size(), data.zones.size(),
             data.zoneSpecies.size(), data.presentations.size(), data.modelSizes.size(), data.displaySizes.size(),
             data.companions.size(), data.breeds.size(), data.bosses.size());
+        CheckPetSpells(data);
         _data = std::move(data);
         _catalog = std::make_shared<Engine::Catalog const>(_data, _settings);
+        LogPetSpells(*_catalog, _data);
         _loaded = true;
     }
 

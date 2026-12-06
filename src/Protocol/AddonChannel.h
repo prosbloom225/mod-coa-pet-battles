@@ -26,6 +26,8 @@ namespace CoAPetBattles::Protocol
             std::vector<std::string> const& parts);
         bool Has(Player* player, std::string_view addon) const;
         void Forget(Player* player);
+        void SetPetSpells(Player* player, bool patched);
+        bool PetSpells(Player const* player) const;
 
     private:
         AddonChannel();

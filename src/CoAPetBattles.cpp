@@ -45,7 +45,7 @@ namespace
                 Forward("pbt", action);
             for (char const* action : { "list", "abil", "setabil", "setteam", "active", "feed", "summon", "dismiss",
                 "prime", "hello2", "list2", "abil2", "setabil2", "setteam2", "active2", "feed2", "summon2",
-                "release2", "runes2", "requip2", "runequip2", "rup2", "rsell2", "rlock2" })
+                "release2", "spells2", "runes2", "requip2", "runequip2", "rup2", "rsell2", "rlock2" })
                 Forward("pbj", action);
         }
 

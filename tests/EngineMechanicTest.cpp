@@ -669,3 +669,21 @@ TEST(CoAPetBattlesMechanics, UpstreamSettingsRecoverAfterEveryHit)
     Round(battle, "A1", "A1");
     EXPECT_EQ(battle.At(Side::P, 1).hp, 620);
 }
+
+TEST(CoAPetBattlesMechanics, PassiveHealsAreTaggedForTheLog)
+{
+    ConstantRng rng(100);
+    Battle battle(MechanicCatalog(), { MakePet(Flurry, "Humanoid", 500) }, { Stunned(MakePet(Strike, "Critter")) },
+        rng);
+    RoundResult const result = Round(battle, "A1", "A1");
+    size_t tagged = 0;
+    for (Event const& event : result.events)
+        if (event.kind == "heal")
+        {
+            auto const passive = event.log.find("passive");
+            ASSERT_NE(passive, event.log.end());
+            EXPECT_EQ(std::get<std::string>(passive->second), "Recovery");
+            ++tagged;
+        }
+    EXPECT_EQ(tagged, 1u);
+}

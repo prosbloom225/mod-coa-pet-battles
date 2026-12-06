@@ -68,6 +68,7 @@ namespace CoAPetBattles::Fixtures
     std::vector<std::string> SplitLine(std::string const& line);
     DataSet LoadData();
     void AddFixture(DataSet& data, std::string const& name);
+    void AddPetSpells(DataSet& data, std::string const& marker);
     std::vector<TraceBattle> LoadTraces();
 
     inline Settings UpstreamSettings()

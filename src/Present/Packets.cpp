@@ -4,6 +4,7 @@
 #include "GameTime.h"
 #include "Opcodes.h"
 #include "Player.h"
+#include "Protocol/AddonChannel.h"
 #include "SpellAuraDefines.h"
 #include "SpellDefines.h"
 #include "SpellInfo.h"
@@ -25,55 +26,91 @@ namespace CoAPetBattles::Present
         constexpr uint8_t AuraEffect0 = 0x01;
         constexpr uint8_t AuraCaster = 0x08;
         constexpr uint8_t AuraPositive = 0x10;
+
+        void SendToSet(Unit* source, WorldPacket const& borrowed, WorldPacket const* patched)
+        {
+            if (!patched)
+            {
+                source->SendMessageToSet(&borrowed, true);
+                return;
+            }
+            if (!source->IsInWorld())
+                return;
+            for (auto const& [guid, player] : source->GetObjectVisibilityContainer().GetVisiblePlayersMap())
+                player->SendDirectMessage(sAddonChannel->PetSpells(player) ? patched : &borrowed);
+        }
+
+        WorldPacket SpellStart(Unit* caster, Unit* target, uint32_t spell)
+        {
+            WorldPacket start(SMSG_SPELL_START, 8 + 8 + 4 + 4 + 4 + 4 + 8);
+            start << caster->GetPackGUID();
+            start << caster->GetPackGUID();
+            start << uint8(0);
+            start << uint32(spell);
+            start << uint32(CastPending | CastTrajectory);
+            start << int32(0);
+            start << uint32(TargetUnit);
+            start << target->GetPackGUID();
+            return start;
+        }
+
+        WorldPacket SpellGo(Unit* caster, Unit* target, uint32_t spell, uint32_t now)
+        {
+            WorldPacket go(SMSG_SPELL_GO, 8 + 8 + 4 + 4 + 4 + 1 + 8 + 1 + 4 + 8);
+            go << caster->GetPackGUID();
+            go << caster->GetPackGUID();
+            go << uint8(0);
+            go << uint32(spell);
+            go << uint32(CastPending | CastGo | CastNoCooldown);
+            go << uint32(now);
+            go << uint8(1);
+            go << target->GetGUID();
+            go << uint8(0);
+            go << uint32(TargetUnit);
+            go << target->GetPackGUID();
+            return go;
+        }
+
+        WorldPacket AuraUpdate(Unit* target, uint32_t spell, bool on)
+        {
+            WorldPacket data(SMSG_AURA_UPDATE, 8 + 1 + 4 + 3);
+            data << target->GetPackGUID();
+            data << uint8(VisualAuraSlot);
+            if (!on)
+                data << uint32(0);
+            else
+            {
+                data << uint32(spell);
+                data << uint8(AuraEffect0 | AuraCaster | AuraPositive);
+                data << uint8(target->GetLevel());
+                data << uint8(0);
+            }
+            return data;
+        }
     }
 
-    void SendVisualCast(Unit* caster, Unit* target, uint32_t spell)
+    void SendVisualCast(Unit* caster, Unit* target, uint32_t spell, uint32_t art)
     {
         if (!caster || !target || !spell)
             return;
-        WorldPacket start(SMSG_SPELL_START, 8 + 8 + 4 + 4 + 4 + 4 + 8);
-        start << caster->GetPackGUID();
-        start << caster->GetPackGUID();
-        start << uint8(0);
-        start << uint32(spell);
-        start << uint32(CastPending | CastTrajectory);
-        start << int32(0);
-        start << uint32(TargetUnit);
-        start << target->GetPackGUID();
-        caster->SendMessageToSet(&start, true);
-
-        WorldPacket go(SMSG_SPELL_GO, 8 + 8 + 4 + 4 + 4 + 1 + 8 + 1 + 4 + 8);
-        go << caster->GetPackGUID();
-        go << caster->GetPackGUID();
-        go << uint8(0);
-        go << uint32(spell);
-        go << uint32(CastPending | CastGo | CastNoCooldown);
-        go << uint32(GameTime::GetGameTimeMS().count());
-        go << uint8(1);
-        go << target->GetGUID();
-        go << uint8(0);
-        go << uint32(TargetUnit);
-        go << target->GetPackGUID();
-        caster->SendMessageToSet(&go, true);
+        uint32_t const now = GameTime::GetGameTimeMS().count();
+        uint32_t const patched = art != spell ? art : 0;
+        WorldPacket const start = SpellStart(caster, target, spell);
+        WorldPacket const patchedStart = patched ? SpellStart(caster, target, patched) : WorldPacket();
+        SendToSet(caster, start, patched ? &patchedStart : nullptr);
+        WorldPacket const go = SpellGo(caster, target, spell, now);
+        WorldPacket const patchedGo = patched ? SpellGo(caster, target, patched, now) : WorldPacket();
+        SendToSet(caster, go, patched ? &patchedGo : nullptr);
     }
 
-    void SendVisualAura(Unit* target, uint32_t spell, bool on)
+    void SendVisualAura(Unit* target, uint32_t spell, bool on, uint32_t art)
     {
         if (!target || !spell)
             return;
-        WorldPacket data(SMSG_AURA_UPDATE, 8 + 1 + 4 + 3);
-        data << target->GetPackGUID();
-        data << uint8(VisualAuraSlot);
-        if (!on)
-            data << uint32(0);
-        else
-        {
-            data << uint32(spell);
-            data << uint8(AuraEffect0 | AuraCaster | AuraPositive);
-            data << uint8(target->GetLevel());
-            data << uint8(0);
-        }
-        target->SendMessageToSet(&data, true);
+        uint32_t const patched = on && art != spell ? art : 0;
+        WorldPacket const data = AuraUpdate(target, spell, on);
+        WorldPacket const patchedData = patched ? AuraUpdate(target, patched, on) : WorldPacket();
+        SendToSet(target, data, patched ? &patchedData : nullptr);
     }
 
     void SendCreatureRecord(Player* player, CreatureTemplate const& creature, uint32_t entry, uint32_t display)
@@ -111,7 +148,9 @@ namespace CoAPetBattles::Present
 
     void SendCombatLog(Player* player, Unit* source, Unit* target, Battle::CombatLogEntry const& entry)
     {
-        SpellInfo const* spell = entry.spell ? sSpellMgr->GetSpellInfo(entry.spell) : nullptr;
+        uint32_t const logged = Protocol::SpellForRecipient(sAddonChannel->PetSpells(player), entry.spell,
+            entry.identity);
+        SpellInfo const* spell = logged ? sSpellMgr->GetSpellInfo(logged) : nullptr;
         uint32 const school = entry.school ? entry.school :
             spell ? spell->GetSchoolMask() : uint32(SPELL_SCHOOL_MASK_NORMAL);
         switch (entry.kind)
@@ -121,7 +160,7 @@ namespace CoAPetBattles::Present
                 WorldPacket data(SMSG_SPELLNONMELEEDAMAGELOG, 16 + 4 + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 4 + 4 + 1);
                 data << target->GetPackGUID();
                 data << source->GetPackGUID();
-                data << uint32(entry.spell);
+                data << uint32(logged);
                 data << uint32(entry.amount);
                 data << uint32(entry.overkill);
                 data << uint8(school);
@@ -140,7 +179,7 @@ namespace CoAPetBattles::Present
                 WorldPacket data(SMSG_PERIODICAURALOG, 8 + 8 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 1);
                 data << target->GetPackGUID();
                 data << source->GetPackGUID();
-                data << uint32(entry.spell);
+                data << uint32(logged);
                 data << uint32(1);
                 data << uint32(SPELL_AURA_PERIODIC_DAMAGE);
                 data << uint32(entry.amount);
@@ -157,7 +196,7 @@ namespace CoAPetBattles::Present
                 WorldPacket data(SMSG_SPELLHEALLOG, 8 + 8 + 4 + 4 + 4 + 4 + 1 + 1);
                 data << target->GetPackGUID();
                 data << source->GetPackGUID();
-                data << uint32(entry.spell);
+                data << uint32(logged);
                 data << uint32(entry.amount);
                 data << uint32(0);
                 data << uint32(0);
@@ -169,7 +208,7 @@ namespace CoAPetBattles::Present
             case Battle::LogKind::Miss:
             {
                 WorldPacket data(SMSG_SPELLLOGMISS, 4 + 8 + 1 + 4 + 8 + 1);
-                data << uint32(entry.spell);
+                data << uint32(logged);
                 data << source->GetGUID();
                 data << uint8(0);
                 data << uint32(1);
