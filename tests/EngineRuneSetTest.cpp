@@ -215,6 +215,28 @@ TEST(CoAPetBattlesRuneSets, ShieldAbsorbsBeforeHealth)
     EXPECT_DOUBLE_EQ(battle.At(Side::E, 1).hp, 1000);
 }
 
+TEST(CoAPetBattlesRuneSets, ShieldShowsItsRemainingAbsorbUntilSpent)
+{
+    std::vector<Pet> team { With(MakePet(Strike), { Shield }) };
+    ApplyTeamRunes(team);
+    std::map<std::string, std::string> tips;
+    EXPECT_EQ(StatusString(SetCatalog(), team[0], &tips), "Rune Shield~Spell_Holy_PowerWordShield~3~1~0");
+    EXPECT_EQ(tips["Rune Shield"], "Absorbs the next 150 damage.");
+    for (Aura& aura : team[0].auras)
+        if (aura.id == RuneShieldAuraId)
+            aura.states[RuneAbsorbState] = 0;
+    EXPECT_TRUE(StatusList(SetCatalog(), team[0]).empty());
+}
+
+TEST(CoAPetBattlesRuneSets, TwoShieldWearersShowOneCombinedShield)
+{
+    std::vector<Pet> team { With(MakePet(Strike), { Shield }), With(MakePet(Strike), { Shield }) };
+    ApplyTeamRunes(team);
+    std::map<std::string, std::string> tips;
+    EXPECT_EQ(StatusString(SetCatalog(), team[1], &tips), "Rune Shield~Spell_Holy_PowerWordShield~3~1~0");
+    EXPECT_EQ(tips["Rune Shield"], "Absorbs the next 300 damage.");
+}
+
 TEST(CoAPetBattlesRuneSets, WillBlocksFirstRoundHarm)
 {
     std::vector<Pet> team { With(MakePet(Strike, "Beast", 1000, 50), { Will }) };
