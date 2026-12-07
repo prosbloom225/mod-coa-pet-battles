@@ -93,6 +93,7 @@ namespace CoAPetBattles::Engine
         bool bad = false;
         double power = 0;
         Pet const* src = nullptr;
+        std::optional<double> absorb;
     };
 
     bool Has(States const& states, std::string const& key);

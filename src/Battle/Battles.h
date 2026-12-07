@@ -52,6 +52,7 @@ namespace CoAPetBattles::Battle
         uint32_t spell = 0;
         uint32_t amount = 0;
         uint32_t overkill = 0;
+        uint32_t absorbed = 0;
         bool crit = false;
         bool dodge = false;
         uint32_t school = 0;

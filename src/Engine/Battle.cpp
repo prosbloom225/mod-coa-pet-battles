@@ -326,12 +326,42 @@ namespace CoAPetBattles::Engine
             [event](Aura const& a) { return a.on && *a.on == event; }), pet.auras.end());
     }
 
+    namespace
+    {
+        void AddRuneShield(std::vector<StatusEntry>& list, Aura const& aura)
+        {
+            double const absorb = Get(aura.states, RuneAbsorbState);
+            if (absorb <= 0)
+                return;
+            auto const shown = std::find_if(list.begin(), list.end(),
+                [](StatusEntry const& entry) { return entry.aid == RuneShieldAuraId; });
+            if (shown != list.end())
+            {
+                *shown->absorb += absorb;
+                shown->turns = std::max(shown->turns, aura.left);
+                return;
+            }
+            StatusEntry entry;
+            entry.aid = aura.id;
+            entry.label = RuneShieldLabel;
+            entry.icon = "Spell_Holy_PowerWordShield";
+            entry.turns = aura.left;
+            entry.absorb = absorb;
+            list.push_back(entry);
+        }
+    }
+
     std::vector<StatusEntry> StatusList(Catalog const& catalog, Pet const& pet)
     {
         std::vector<StatusEntry> list;
         std::map<uint32_t, size_t> seen;
         for (Aura const& aura : pet.auras)
         {
+            if (aura.id == RuneShieldAuraId)
+            {
+                AddRuneShield(list, aura);
+                continue;
+            }
             if (IsRuneAura(aura.id) || AuraName(catalog, aura.id).find("Server Only") != std::string::npos)
                 continue;
             auto const previous = seen.find(aura.id);
@@ -375,6 +405,8 @@ namespace CoAPetBattles::Engine
 
     std::string StatusTip(Catalog const& catalog, StatusEntry const& entry)
     {
+        if (entry.absorb)
+            return "Absorbs the next " + LuaNumber(*entry.absorb) + " damage.";
         std::string const name = AuraNameFor(catalog, entry.aid, entry.src);
         std::optional<std::string> tip;
         if (name != AuraName(catalog, entry.aid) && entry.src)

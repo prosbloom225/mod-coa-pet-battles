@@ -164,7 +164,7 @@ namespace CoAPetBattles::Present
                 data << uint32(entry.amount);
                 data << uint32(entry.overkill);
                 data << uint8(school);
-                data << uint32(0);
+                data << uint32(entry.absorbed);
                 data << uint32(0);
                 data << uint8(0);
                 data << uint8(0);

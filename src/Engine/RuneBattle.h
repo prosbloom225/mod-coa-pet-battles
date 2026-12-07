@@ -21,6 +21,7 @@ namespace CoAPetBattles::Engine
     inline constexpr char const* RuneCritDamageState = "Rune_CritDamage";
     inline constexpr char const* RuneResistState = "Rune_Resist";
     inline constexpr char const* RuneAbsorbState = "Rune_Absorb";
+    inline constexpr char const* RuneShieldLabel = "Rune Shield";
     inline constexpr char const* RuneImmuneState = "Rune_Immune";
     inline constexpr char const* RuneStunImmuneState = "Rune_StunImmune";
     inline constexpr char const* RuneSealedState = "Rune_Sealed";
