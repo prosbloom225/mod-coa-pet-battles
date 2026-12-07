@@ -117,6 +117,15 @@ namespace
         {
             Engine::PetRuneBonus bonus;
             bonus.powerPct = runePowerPct;
+            if (shieldPct > 0)
+            {
+                Engine::RuneSetDef shield;
+                shield.id = Engine::RuneSet::Shield;
+                shield.value = shieldPct;
+                shield.rounds = 3;
+                bonus.specialSets.push_back(shield.id);
+                bonus.specialDefs.push_back(shield);
+            }
             return std::vector<Engine::PetRuneBonus>(petIds.size(), bonus);
         }
 
@@ -128,6 +137,7 @@ namespace
         std::vector<CombatLogEntry> logs;
         std::vector<Protocol::PatchState> patches;
         double runePowerPct = 0;
+        double shieldPct = 0;
 
         std::vector<std::string> SentWithPrefix(std::string const& prefix) const
         {
@@ -414,6 +424,26 @@ TEST(CoAPetBattlesLifecycle, JournalAbilityTipsUseRunedPower)
     std::vector<std::string> const plainTips = plain.world.SentWithPrefix("pbj|abl2|");
     ASSERT_FALSE(plainTips.empty());
     EXPECT_NE(runed.world.SentWithPrefix("pbj|abl2|"), plainTips);
+}
+
+TEST(CoAPetBattlesLifecycle, FullyAbsorbedHitShowsAbsorbedAndLogsTheAbsorb)
+{
+    Arena arena;
+    arena.world.shieldPct = 1000;
+    arena.Start();
+    arena.RunFor(3000);
+    for (int round = 0; round < 3; ++round)
+    {
+        arena.battles.Message(7, "pbt", "cmd", "A1");
+        arena.RunFor(15000);
+    }
+    std::vector<std::string> const playerHits = arena.world.SentWithPrefix("pbt|hp|P,");
+    EXPECT_TRUE(std::any_of(playerHits.begin(), playerHits.end(), [](std::string const& line)
+        { return line.size() >= 10 && line.compare(line.size() - 10, 10, ",Absorbed!") == 0; }));
+    for (std::string const& line : playerHits)
+        EXPECT_EQ(line.find(",-0"), std::string::npos) << line;
+    EXPECT_TRUE(std::any_of(arena.world.logs.begin(), arena.world.logs.end(), [](CombatLogEntry const& entry)
+        { return entry.kind == LogKind::Damage && entry.amount == 0 && entry.absorbed > 0; }));
 }
 
 TEST(CoAPetBattlesLifecycle, SpeciesClientGetsNoPetDetails)

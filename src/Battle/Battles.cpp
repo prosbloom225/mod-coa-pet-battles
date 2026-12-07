@@ -277,6 +277,8 @@ constexpr uint64_t AutoplayDelayMs = 1000;
                     entry.identity = _catalog.Passive("Revenge");
                 entry.amount = static_cast<uint32_t>(e.Number("dmg"));
                 entry.overkill = Overkill(target, e.Number("dmg"), e.Number("hp"));
+                if (e.Has("absorbed"))
+                    entry.absorbed = static_cast<uint32_t>(e.Number("absorbed"));
                 entry.crit = e.Flag("crit");
                 LogTo(entry, source, target);
                 return;
@@ -581,6 +583,16 @@ constexpr uint64_t AutoplayDelayMs = 1000;
                 N(event.Number("max"));
         }
 
+        std::string HitText(Engine::Event const& event)
+        {
+            std::string const crit = event.Flag("crit") ? "!" : "";
+            if (!event.Has("absorbed"))
+                return "-" + N(event.Number("dmg")) + crit;
+            if (event.Number("dmg") <= 0)
+                return "Absorbed!";
+            return "-" + N(event.Number("dmg")) + crit + " (" + N(event.Number("absorbed")) + " absorbed)";
+        }
+
         void Capture(int32_t index)
         {
             Engine::Pet const& pet = _eng.At(Side::E, index);
@@ -717,7 +729,7 @@ constexpr uint64_t AutoplayDelayMs = 1000;
                     double const ratio = e.Number("hp") / std::max(1.0, e.Number("max")) * 1000 + 0.5;
                     Show(CueKind::Health, target, static_cast<uint32_t>(std::floor(ratio)));
                 }
-                Send("hp", HealthLine(e, "tside", "tidx") + ",-" + N(e.Number("dmg")) + (e.Flag("crit") ? "!" : ""));
+                Send("hp", HealthLine(e, "tside", "tidx") + "," + HitText(e));
                 if (!e.Flag("more"))
                 {
                     std::shared_ptr<Session> self = shared_from_this();
